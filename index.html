@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>100 familiares dijeron</title>
+<meta name="claude:search" content="Juego navideño de concurso de encuestas para jugar en familia: un tablero para la tele y una tarjeta de presentador en la tablet, sincronizados. Dos equipos adivinan las respuestas más populares, con errores, robo, puntos dobles y final relámpago. Parecido a un game show de televisión de respuestas populares.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8ef,#14060a);--ink:light-dark(#2a0c12,#fbeee6);--card:light-dark(#fff,#24110f);--line:light-dark(#ecd9c8,#43272a);--soft:light-dark(#6b4a4f,#c9b1ad);--red:#a3101f;--red2:#6e0914;--gold:#ffc23a;--pine:#0f5c3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0 0 .4em}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:8px 14px;font-weight:800}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+input{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+#app{height:100%}
+
+/* chooser + posters */
+.poster{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px;padding:32px max(5vw,16px);background:radial-gradient(ellipse at 50% 0%,#c8192b 0%,var(--red) 42%,var(--red2) 100%);color:#fff;position:relative;overflow:hidden}
+.poster h1{font-size:clamp(40px,8vw,104px);text-shadow:0 4px 0 #0005;position:relative}
+.poster p{font-size:clamp(17px,2.4vw,28px);color:#ffe2db;margin:0;position:relative;max-width:40ch}
+.poster .big{font-family:"Bowlby One",sans-serif;color:var(--gold);font-size:clamp(28px,5vw,64px);position:relative}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:min(720px,100%);position:relative}
+@media(max-width:560px){.roles{grid-template-columns:minmax(0,1fr)}}
+.roles button{background:#fff;color:var(--red);padding:24px 16px;border-radius:18px;font-size:18px;display:grid;gap:6px;box-shadow:0 14px 28px -14px #000a}
+.roles button b{font-family:"Bowlby One",sans-serif;font-weight:400;font-size:28px}
+.roles button span{color:#6b4a4f;font-weight:700;font-size:15px}
+.snow{position:absolute;inset:0;pointer-events:none}
+.snow i{position:absolute;top:-10px;width:8px;height:8px;border-radius:50%;background:#fff;opacity:.7;animation:fall linear infinite}
+@keyframes fall{to{transform:translate3d(30px,110vh,0)}}
+.conf i{position:absolute;top:-20px;width:10px;height:16px;animation:fall linear infinite}
+@media(prefers-reduced-motion:reduce){.snow i,.conf i{animation:none;display:none}}
+
+/* screen board */
+.sb{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:clamp(8px,1.6vh,18px);padding:clamp(10px,2.5vh,28px) clamp(12px,3vw,40px);background:radial-gradient(ellipse at 50% 0%,#17734d,#0b4a31 55%,#062a1c);color:#fff;position:relative;overflow:hidden}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.team{background:#0006;border:3px solid #ffffff33;border-radius:16px;padding:6px 14px;text-align:center;font-weight:900;font-size:clamp(15px,2.2vw,28px);transition:border-color .2s}
+.team.on{border-color:var(--gold);box-shadow:0 0 22px #ffc23a55}
+.top.many .team{font-size:clamp(13px,1.7vw,22px);padding:4px 8px}.top.many .team b{font-size:clamp(24px,4vw,54px)}.top.many .pot{font-size:clamp(30px,5vw,72px);padding:6px 14px}
+.team b{display:block;font-family:"Bowlby One",sans-serif;font-weight:400;font-size:clamp(28px,5.5vw,72px);color:var(--gold);line-height:1.05}
+.pot{text-align:center;font-family:"Bowlby One",sans-serif;color:var(--gold);font-size:clamp(36px,7vw,96px);line-height:1;text-shadow:0 3px 0 #0008;background:#0005;border-radius:18px;padding:8px 22px;min-width:3ch}
+.pot small{display:block;font-family:Nunito;font-weight:800;font-size:clamp(12px,1.3vw,17px);color:#cfeadc}
+.qline{text-align:center}
+.qline .meta{display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center;font-weight:800;font-size:clamp(13px,1.5vw,20px);color:#cfeadc}
+.qline .meta span{background:#0004;border-radius:99px;padding:2px 12px}
+.qline .meta .m{background:var(--gold);color:#3a1600}
+.qline h2{font-family:Nunito,sans-serif;font-weight:900;font-size:clamp(20px,3.6vw,52px);margin:8px auto 0;max-width:30ch;line-height:1.12}
+.board{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(6px,1.2vh,14px) clamp(8px,1.4vw,18px)}
+.slot{display:flex;align-items:center;gap:12px;border-radius:12px;padding:0 clamp(10px,1.6vw,22px);font-weight:900;font-size:clamp(16px,2.8vw,40px);min-height:44px}
+.slot.on{background:linear-gradient(180deg,#ffd96d,#e8a514);color:#3a1600;box-shadow:inset 0 -4px 0 #0002}.slot.new{animation:flip .45s ease-out}
+.slot.on .p{margin-left:auto;font-family:"Bowlby One",sans-serif;font-weight:400;background:#3a160022;border-radius:10px;padding:0 12px}
+.slot.on .t{overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.slot.on.late{background:linear-gradient(180deg,#e9e1cf,#bfb39a);color:#3a2a10}
+.slot.off{background:linear-gradient(180deg,#1f7550,#114a32);border:2px solid #2f8a60;justify-content:center}
+.slot.off i{font-style:normal;background:#0a2f20;border-radius:50%;width:1.7em;height:1.7em;display:grid;place-items:center;color:var(--gold);font-family:"Bowlby One",sans-serif;font-weight:400}
+@keyframes flip{from{transform:rotateX(90deg)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.slot.on{animation:none}}
+.foot{display:flex;justify-content:center;align-items:center;gap:18px;min-height:clamp(40px,7vh,80px)}
+.xs span{font-family:"Bowlby One",sans-serif;font-size:clamp(34px,6vw,76px);color:#ff3b3b;opacity:.18;margin:0 6px}
+.xs span.hit{opacity:1;text-shadow:0 0 18px #ff3b3b}
+.banner{background:var(--gold);color:#3a1600;font-weight:900;border-radius:14px;padding:8px 20px;font-size:clamp(16px,2.4vw,32px);text-align:center}
+.banner.red{background:#e21f2f;color:#fff}
+.tmrbig{font-family:"Bowlby One",sans-serif;font-size:clamp(30px,5vw,64px);color:#fff;background:#0007;border:4px solid var(--gold);border-radius:50%;width:1.9em;height:1.9em;display:grid;place-items:center}
+#bigx{position:fixed;inset:0;display:none;align-items:center;justify-content:center;gap:2vw;pointer-events:none;z-index:9}
+#bigx.show{display:flex;animation:shake .5s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-24px) rotate(-3deg)}40%{transform:translateX(20px) rotate(3deg)}60%{transform:translateX(-14px)}80%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){#bigx.show{animation:none}}
+#bigx span{font-family:"Bowlby One",sans-serif;font-size:min(34vw,46vh);color:#ff2a2a;text-shadow:0 0 40px #ff0000,0 8px 0 #600;line-height:1}
+.corner{position:fixed;right:10px;bottom:10px;display:flex;gap:8px;z-index:8;opacity:.25;transition:opacity .2s}
+.corner:hover,.corner:focus-within{opacity:1}
+.corner button{background:#0008;color:#fff;min-height:40px;font-size:14px}
+.sound{position:fixed;inset:auto 0 24px;display:flex;justify-content:center;z-index:10}
+.sound button{background:var(--gold);color:#3a1600;font-size:18px;box-shadow:0 10px 24px -8px #000}
+.help{position:fixed;left:10px;bottom:10px;background:#000c;color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;z-index:8;max-width:300px}
+
+/* lightning */
+.lb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,28px);align-content:center}
+.lcol{display:grid;gap:clamp(5px,1vh,10px)}
+.lcol h3{font-family:Nunito;font-weight:900;text-align:center;color:#cfeadc;font-size:clamp(15px,1.8vw,22px);margin:0}
+.lrow{display:flex;align-items:center;gap:10px;background:#0a2f20;border:2px solid #2f8a60;border-radius:10px;padding:0 14px;min-height:clamp(40px,8vh,74px);font-weight:900;font-size:clamp(15px,2.4vw,32px)}
+.lrow .p{margin-left:auto;font-family:"Bowlby One",sans-serif;font-weight:400;color:var(--gold)}
+.lrow.hid{color:#2f8a60}
+.ltot{font-family:"Bowlby One",sans-serif;color:var(--gold);font-size:clamp(28px,5vw,64px);text-align:center}
+.ltot small{font-family:Nunito;font-weight:800;color:#cfeadc;font-size:.4em}
+
+/* presenter */
+.pv{max-width:920px;margin:0 auto;padding:14px max(3vw,14px) 40px}
+.phead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.phead h2{font-size:clamp(22px,3.2vw,30px);margin:0;color:var(--red)}
+:root[data-theme=dark] .phead h2{color:#ff7c86}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .phead h2{color:#ff7c86}}
+.chip{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-weight:800;font-size:14px}
+.chip.ok{background:var(--pine);color:#fff;border-color:var(--pine)}
+.chip.warn{background:#ffe3a3;color:#3a1600;border-color:#e9c25a}
+.chip.m{background:var(--gold);color:#3a1600;border-color:var(--gold)}
+.scores{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;margin-bottom:12px}
+.scores button{background:var(--card);border:2px solid var(--line);color:var(--ink);display:grid;gap:0;padding:8px}
+.scores button.on{border-color:var(--red);background:light-dark(#fff1ee,#3a1418)}
+.scores button b{font-family:"Bowlby One",sans-serif;font-weight:400;font-size:28px;color:var(--red)}
+:root[data-theme=dark] .scores button b{color:#ff7c86}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .scores button b{color:#ff7c86}}
+.scores button small{font-size:12px;color:var(--soft)}
+.ppot{margin-bottom:8px;background:var(--pine);color:#fff;border-radius:12px;padding:6px 16px;text-align:center;font-weight:800;font-size:12px}
+.ppot b{font-family:"Bowlby One",sans-serif;font-weight:400;font-size:28px;color:var(--gold);display:block}
+.pq{font-weight:900;font-size:clamp(19px,2.6vw,24px);line-height:1.25;margin:4px 0 12px}
+.ans{display:grid;gap:8px}
+.ans button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:2px solid var(--line);color:var(--ink);font-size:18px;min-height:56px}
+.ans button .n{font-family:"Bowlby One",sans-serif;font-weight:400;color:var(--pine);width:1.4em}
+.ans button .p{margin-left:auto;font-family:"Bowlby One",sans-serif;font-weight:400;font-size:20px}
+.ans button.done{background:light-dark(#fff1c8,#3b3014);border-color:#e9c25a;opacity:.75}
+.ans button.done .p::after{content:" ✓";color:var(--pine)}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}
+.b-red{background:var(--red);color:#fff}.b-pine{background:var(--pine);color:#fff}.b-gold{background:var(--gold);color:#3a1600}
+.b-dark{background:light-dark(#2a0c12,#fbeee6);color:light-dark(#fff,#2a0c12)}
+.b-line{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.xbtn{font-size:22px}
+.alert{background:#e21f2f;color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-weight:800;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.alert.gold{background:var(--gold);color:#3a1600}
+.tmr{font-family:"Bowlby One",sans-serif;font-weight:400;font-size:24px}
+.sec{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.sec h3{font-size:18px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row>*{flex:1 1 140px}
+.setup{display:grid;gap:18px;margin-top:6px}
+.setup label{font-weight:800;display:grid;gap:6px}
+.nchips{display:flex;flex-wrap:wrap;gap:8px}
+.nchips button{flex:1 0 64px;font-family:"Bowlby One",sans-serif;font-weight:400;font-size:22px;background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.nchips button.on{background:var(--gold);color:#3a1600;border-color:var(--gold)}
+.tog{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);width:100%}
+.tog i{font-style:normal;width:44px;height:26px;border-radius:99px;background:#bbb;position:relative;flex:none}
+.tog i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.tog.on i{background:var(--pine)}.tog.on i::after{left:21px}
+.tog span{display:grid}.tog small{font-weight:600;color:var(--soft)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:6px}
+.note{font-size:14px;color:var(--soft)}
+.go{font-size:22px;min-height:60px}
+</style>
+</head>
+<body>
+<div id="app"><div class="poster"><h1>100 familiares dijeron</h1><p>Cargando…</p></div></div>
+<div id="bigx"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<script>
+{
+/* ---------- preguntas: "texto~puntos" separadas por | ---------- */
+const QR=[
+["Algo que siempre se le olvida comprar a mamá para la cena de Navidad","Hielo~34|Refresco~22|Pan~15|Servilletas~12|Papel aluminio~9|Pilas~5"],
+["Algo que pasa en toda posada","Romper la piñata~38|Cantar para pedir posada~25|Ponche~18|Llega gente que nadie invitó~11|Se acaban las velitas~5"],
+["Lo primero que se acaba en la cena de Navidad","Romeritos~30|Pierna~26|Tamales~19|Bacalao~13|Ensalada de manzana~8"],
+["Pregunta incómoda que te hacen en la cena familiar","¿Y el novio o la novia?~40|¿Para cuándo la boda?~23|¿Y el trabajo?~16|¿Engordaste?~12|¿Cuánto ganas?~6"],
+["El regalo más típico del intercambio","Taza~33|Calcetines~24|Pijama~17|Vela aromática~13|Termo~9"],
+["Algo que haces el 25 de diciembre","Comer recalentado~42|Dormir todo el día~25|Abrir regalos~15|Lavar trastes~10|Ver películas~5"],
+["Algo que dice la abuelita en Navidad","¡Ya come algo!~36|¡Qué grande estás!~24|Ponte un suéter~18|Vamos a rezar~12|Llévate tamales~7"],
+["Excusa de por qué Santa no trajo lo que pediste","Te portaste mal~37|Se le acabó~22|La carta no llegó~17|Era muy caro~14|Se equivocó de casa~6"],
+["Algo que lleva una piñata","Dulces~40|Fruta~22|Cacahuates~14|Caña~12|Colación~8"],
+["Ingrediente del ponche","Tejocote~30|Caña~24|Guayaba~18|Canela~14|Piloncillo~9|Ciruela pasa~5"],
+["Algo que se pone en el árbol de Navidad","Esferas~35|Luces~28|Estrella~17|Escarcha~10|Moños~6"],
+["Algo que siempre se descompone en Navidad","Las luces del árbol~41|El horno~18|El control de la tele~14|El internet~12|La paciencia de mamá~9"],
+["Figura del nacimiento que siempre se pierde","El Niño Dios~38|Los borreguitos~22|Los Reyes Magos~16|El burrito~12|El gallo~7"],
+["Película que pasan siempre en Navidad","Mi pobre angelito~45|El Grinch~24|El expreso polar~12|Duro de matar~8|Un duende en Nueva York~7"],
+["Algo que se hace para la buena suerte en Año Nuevo","Comer 12 uvas~40|Salir con maletas~22|Ropa interior roja o amarilla~18|Barrer la casa~9|Tirar agua a la calle~6"],
+["Algo que se compra a última hora el 24","Regalos~38|Hielo~20|Pan~14|Tortillas~12|Pilas~9"],
+["Lugar donde los papás esconden los regalos","El clóset~42|Debajo de la cama~23|La cajuela~15|Casa de la abuela~10|La azotea~6"],
+["Lo que más se pelea la familia en la cena","El último tamal~30|El control de la tele~22|Quién lava los trastes~20|La política~15|El fútbol~8"],
+["Algo que se grita al romper la piñata","Dale, dale, dale~50|¡Ya le diste!~22|¡Más arriba!~12|¡Abajo!~8|¡Me toca!~5"],
+["Sabor de tamal favorito","Verde~35|Rajas con queso~22|Dulce~18|Mole~15|Rojo~7"],
+["Algo que hace el tío en la cena de Navidad","Se queda dormido~31|Cuenta chistes malos~24|Come de más~17|Pide la revancha en el dominó~11|Habla de política~8|Se pone a cantar~5"],
+["Excusa para no lavar los trastes","Me duele la panza~30|Yo cociné~25|Ahorita~20|Tengo que ir al baño~13|Ya me tengo que ir~8"],
+["Algo que hace la tía después del segundo ponche con piquete","Bailar~38|Llorar~20|Contar chismes~18|Cantar~14|Decirte que te quiere mucho~7"],
+["Algo que esconde papá","El control~30|La cartera~25|Los chocolates~18|La panza~14|El aguinaldo~9"],
+["Algo que mamá siempre dice que \"ya casi\"","Ya casi está la comida~40|Ya casi nos vamos~25|Ya casi voy~15|Ya casi me arreglo~12|Ya casi me calmo~5"],
+["Lo que encuentras en el refri en enero","Recalentado~40|Tamales congelados~22|Bacalao~15|Bote de crema con frijoles~15|Rompope~5"],
+["Algo que se hace en la sobremesa","Platicar~30|Jugar lotería~22|Dormirse~18|Chismear~16|Jugar dominó~10"],
+["Algo que siempre pierde el primo","El celular~35|Las llaves~25|En el dominó~18|La dignidad~12|El cargador~7"],
+["Lugar donde se queda dormido el abuelo","El sillón~50|En la mesa~20|Frente a la tele~15|En misa~9|En el coche~4"],
+["Algo que dice mamá cuando llegan visitas sin avisar","¡La casa está hecha un desastre!~40|¿Ya comieron?~25|¡Pásenle!~18|Mira quién vino~9|Recoge tus cosas~6"],
+["Algo que se usa como tóper en una casa mexicana","Bote de crema~40|Bote de helado~30|Bote de margarina~15|Frasco de café~9|Bolsa del pan~4"],
+["Algo que hace la gente en la fila del súper el 24","Quejarse~30|Ver el celular~25|Comer algo antes de pagar~18|Colarse~15|Ir por algo que se le olvidó~10"],
+["Algo que haces cuando te dan un regalo que no te gusta","Fingir que te encanta~50|Regalarlo después~22|Preguntar si tiene ticket~12|Guardarlo~9|Llorar~4"],
+["Algo que se le pierde a la abuelita","Los lentes~35|La dentadura~25|Las agujas de tejer~15|El rosario~13|El celular~8"],
+["Lo primero que haces al despertar con cruda","Tomar agua~35|Comer chilaquiles~25|Jurar que no vuelves a tomar~20|Tomar medicina~12|Revisar qué fotos subiste~6"],
+["Algo que pasa cuando mandan al esposo a la tienda","Se le olvida algo~40|Trae algo que no le pidieron~25|Tarda horas~18|Llama para preguntar~12|Regresa con cerveza~5"],
+["Apodo que tiene alguien en toda familia mexicana","El Gordo~30|La Güera~25|El Flaco~18|El Chato~14|La Chaparra~10"],
+["Algo que dice un borracho en la fiesta","Te quiero mucho~40|Yo no estoy borracho~25|Una más y nos vamos~18|Ponle mi canción~10|Sírvele~5"],
+["Algo que se esconde cuando llegan los primos chiquitos","Los dulces~35|El celular~25|Los juguetes~20|Lo que se rompe~15|El control~3"],
+["Excusa para llegar tarde a la cena","Había tráfico~45|No encontraba estacionamiento~18|Se me ponchó una llanta~14|Me quedé dormido~12|Estaba envolviendo regalos~8"],
+["Algo que nunca falta en la bolsa de mamá","Pañuelos~30|Bolsas de plástico~22|Dulces~18|Servilletas~15|Pastillas~10"],
+["Algo que la gente se lleva a escondidas de una fiesta","Comida en servilletas~40|Centros de mesa~25|Dulces~15|Refrescos~12|Cubiertos~5"],
+["Algo que nunca falta en una fiesta mexicana","Música a todo volumen~30|Tacos~25|Tequila~20|El tío bailando~15|Gente que llega tarde~8"],
+["Algo que hace el perro en Navidad","Comerse lo que se cae~40|Asustarse con los cohetes~25|Robarse comida~18|Romper el papel de regalo~10|Dormirse bajo el árbol~5"],
+["Algo que hace un niño mientras esperan las 12","Preguntar la hora~35|Quedarse dormido~25|Sacudir los regalos~20|Comer dulces~12|Llorar~6"],
+["Algo que dice papá cuando llega el recibo de luz de diciembre","¿Quién dejó las luces prendidas?~45|¡Esto es un robo!~20|El año que entra no hay Navidad~15|¡Apaguen el árbol!~12|Una grosería~6"],
+["Algo que siempre se pierde en la casa el 24","Las llaves~32|El encendedor~20|El control~18|El cuchillo grande~15|El Niño Dios~10"],
+["Lugar donde los papás esconden los dulces","Arriba del refri~35|La alacena alta~25|Su recámara~20|La bolsa de mamá~12|El coche~5"],
+["Algo que hace la suegra al llegar","Revisar la cocina~35|Criticar la comida~25|Pasar el dedo para ver si hay polvo~18|Traer comida~14|Abrazar a los nietos~6"],
+["Algo que dices cuando te dan un regalo envuelto en periódico","¿Y esto?~30|¡Qué original!~25|Gracias…~20|¡Qué ecológico!~15|¿Lo envolviste tú?~8"],
+["El peor regalo que te puede tocar en el intercambio","Calcetines~30|Taza~25|Jabón~18|Algo usado~15|Un calendario~10"],
+["Lo que hace alguien para que no lo vean comiendo de más","Servirse poquito varias veces~35|Comer en la cocina~25|Decir que es para alguien más~20|Comer antes de llegar~12|Esconder el plato~6"],
+["Algo que se dice en un brindis","¡Salud!~40|Por los que no están~22|Que el próximo año sea mejor~18|Por la familia~14|Arriba, abajo, al centro y pa' dentro~6"],
+["Color de ropa interior que se usa el 31 de diciembre","Rojo~40|Amarillo~30|Blanco~12|Verde~10|Rosa~6"],
+["Lo que hace alguien cuando se le cae un tamal al piso","Lo levanta y se lo come~45|Aplica la regla de los 5 segundos~25|Se lo da al perro~15|Lo esconde~10|Llora~4"],
+["Algo navideño que se ve horrible en las fotos","El suéter navideño~40|Los ojos rojos~20|La papada~15|El gorro de Santa~15|La boca llena~8"],
+["Algo que le pedirías a los Reyes Magos ya de adulto","Dinero~40|Vacaciones~25|Dormir~15|Bajar de peso~12|Un coche~6"],
+["Propósito de Año Nuevo que nadie cumple","Hacer ejercicio~45|Bajar de peso~25|Ahorrar~15|Dejar de fumar~10|Leer más~4"],
+["Algo que hace la gente el 2 de enero","Volver al trabajo~30|Empezar la dieta~25|Ir al gimnasio~18|Lamentar lo que gastó~15|Comer recalentado~10"],
+["Algo que se compra en el mercado para la cena navideña","Fruta~30|Romeritos~25|Tejocotes~18|Bacalao~14|Piñatas~10"],
+["Algo que haces cuando suena el teléfono de la casa","Gritar ¡contesten!~35|Ignorarlo~25|Pensar que es del banco~20|Correr~12|Preguntar quién se murió~6"],
+["Algo que se calienta en Navidad","El recalentado~35|El horno~25|Los ánimos~20|El ponche~15|El tío~5"],
+["Algo que hace la gente en un intercambio de regalos","Robarse el mejor regalo~30|Adivinar quién le tocó~25|Decir que no puso nada caro~18|Pelear por el regalo~15|Llegar sin regalo~8"],
+["Algo que dice mamá cuando no encuentras algo","¡Si voy y lo encuentro…!~50|Búscale bien~20|¿Dónde lo dejaste?~15|Lo tienes en tus narices~10|Ni la cabeza encuentras~5"],
+["Algo que amenaza con aventarte mamá","La chancla~60|El cinturón~15|El cucharón~12|El control~8|El chile~5"],
+["Lo que hace el tío cuando agarra el micrófono del karaoke","No lo suelta~40|Canta José José~22|Llora~15|Le dedica la canción a su ex~13|Desafina horrible~10"],
+["Algo que hace la gente que ya se va… pero no se va","Despedirse de todos uno por uno~35|Seguir platicando en la puerta~30|Pedir un taco para el camino~15|Buscar las llaves 20 minutos~12|Volverse a sentar~8"],
+["Lo que hace papá cuando se pierde manejando","Jurar que no está perdido~45|Negarse a usar el GPS~22|Echarle la culpa a mamá~15|Preguntar en una tiendita~10|Dar tres vueltas a la misma cuadra~8"],
+["Algo que se le escapa al abuelo después de cenar","Un gas~40|Un ronquido~25|Un eructo~18|Un chiste colorado~10|La dentadura~7"],
+["Algo que haces si te encuentras a tu ex en la posada","Hacerte el que no lo viste~40|Esconderte detrás de la piñata~22|Saludar de lejos~15|Irte~13|Ponerte guapo de volada~10"],
+["Excusa para no bailar en la fiesta","No sé bailar~35|Me duelen los pies~25|Ahorita que pongan una buena~20|Estoy comiendo~12|Traigo zapatos nuevos~8"],
+["Algo que nunca regresa cuando lo prestas","Los tóperes~40|El dinero~25|El paraguas~15|Las plumas~12|El cargador~8"],
+["Lo que hace un niño cuando le regalan ropa","Poner cara de decepción~45|Aventarla~20|Preguntar dónde está el juguete~18|Llorar~10|Decir gracias sin ganas~7"],
+["Lo que pasa cuando alguien dice \"nomás un taquito\"","Se come diez~50|Pide otro~20|Se sirve doble~15|Se lleva para el camino~10|Repite tres veces~5"],
+["Algo que presume el tío en la cena","Su camioneta~35|Lo que gana~22|Que antes era muy guapo~18|Sus viajes~15|Que jugaba fútbol~8"],
+["Lo que hace la gente cuando le cantan las mañanitas","No saber qué hacer con las manos~45|Sonreír incómodo~25|Cantar también~12|Grabar con el celular~10|Pedir que ya se callen~6"],
+["Algo que pasa en el grupo de WhatsApp de la familia","Mandan cadenas~30|Buenos días con flores y brillitos~25|Noticias falsas~20|Pelean por política~15|Alguien se sale~10"],
+["Algo que le dices al que se comió el último tamal","¡Ni preguntaste!~35|¡Glotón!~25|¿Estaba rico, verdad?~18|Te va a hacer daño~12|Me lo debes~10"],
+["Algo que dice un mexicano para no decir que no","Ahorita~40|Al rato lo vemos~25|Si Dios quiere~15|Voy a ver~12|Te aviso~8"],
+["Lo que hace tu primo en la cena en lugar de convivir","Ver el celular~50|Jugar videojuegos~20|Dormirse~12|Comer escondido~10|Irse con sus amigos~8"],
+["Algo que la abuelita guarda \"por si acaso\"","Bolsas de plástico~40|Moños de regalo~20|Papel de regalo usado~18|Dinero debajo del colchón~15|Frascos vacíos~7"],
+["Algo que se rompe cuando se ponen a bailar las tías","Un tacón~35|Un vaso~25|La cadera~18|Una silla~12|El piso~6"],
+["Algo que dice el tío cuando pierde en la lotería","¡Está arreglado!~45|Otra, otra~25|Me faltaba una~15|Ya no juego~10|Nadie gritó lotería~5"],
+["Algo que hace la gente cuando se toma la foto familiar","Meter la panza~40|Cerrar los ojos~22|Pedir que la repitan~18|Hacerle cuernitos a alguien~12|Salir cortado~8"],
+["Algo que dices cuando te pisan en la posada","¡Ay, mi juanete!~30|¡Fíjate!~25|No pasa nada~20|Una grosería~15|¡Me la vas a pagar!~10"],
+["Algo que hace papá cuando le toca armar el juguete de Navidad","No leer el instructivo~45|Le sobran piezas~22|Decir una grosería~15|Terminar a las 4 de la mañana~12|Pedirle ayuda al niño~6"]
+];
+const QG=[
+["Algo que te metes a la boca pero no te comes","Cepillo de dientes~35|Chicle~20|El dedo~15|Un popote~12|La pata~10"],
+["Algo que hace la gente en el baño además de lo obvio","Ver el celular~45|Cantar~20|Leer~15|Pensar en la vida~12|Llorar~5"],
+["Algo que a un señor se le para en la calle","El coche~30|El taxi~25|El corazón cuando ve a alguien bonito~20|El reloj~12|El pelo con el viento~8"],
+["Algo que tiene hoyitos","Queso~30|Coladera~25|Esponja~18|Pelota de golf~12|Calcetín viejo~10"],
+["Algo que hace ruido cuando lo aprietas","Juguete de perro~35|Claxon~25|Globo~15|Cojín de broma~12|Botella de plástico~8"],
+["Algo que se infla","Globo~45|Llanta~22|Colchón inflable~15|La panza después de comer~12|El ego~5"],
+["Algo largo y delgado","Espagueti~30|Lápiz~25|Popote~18|Serpiente~15|Tu primo el flaco~10"],
+["Algo que se sacude antes de usarlo","Botella de salsa~35|Termómetro~20|Aerosol~18|Toalla~15|Tapete~8"],
+["Algo que dices cuando te pegas en el dedo chiquito del pie","Una grosería~50|¡Ay, ay, ay!~25|¡Mi dedito!~12|¿Quién puso eso ahí?~8|Nada, nomás lloras~5"],
+["Algo que se le cae a un señor mientras baila","El pantalón~30|El sombrero~25|El celular~18|La cartera~15|La dignidad~10"],
+["Algo que se pone duro con el frío","La mantequilla~35|El pan~22|Los dedos~18|El agua~15|El chicle~8"],
+["Algo que se pela","Plátano~40|Naranja~25|Papa~15|Tu espalda después de la playa~12|Cebolla~8"],
+["Algo que se chupa","Paleta~45|Limón~20|El dedo~15|Caramelo~12|Mango~8"],
+["Algo que hace el vecino que te saca de quicio","Poner música a todo volumen~40|Dejar al perro ladrando~25|Taladrar los domingos~15|Chismear~12|Estacionarse en tu cochera~8"],
+["Algo que tiene pelos","Perro~30|Cabeza~25|Brocha~18|Coco~15|Kiwi~10"],
+["Algo que se hace en la cama además de dormir","Ver el celular~40|Ver series~25|Comer~15|Leer~12|Roncar~6"],
+["Lugar donde se pierde el control de la tele","Entre los cojines del sillón~55|Debajo de la cama~15|En la cocina~12|En el refri~10|En tu mano~6"],
+["Algo que haces cuando te tropiezas en la calle","Voltear a ver si alguien te vio~45|Hacer como que corres~22|Reírte~15|Revisar el piso~12|Seguir como si nada~6"],
+["Algo que se estira","Chicle~35|Liga~25|Masa~15|La quincena~15|Los músculos~8"],
+["Algo que se mete por un agujero","Llave~35|Hilo en la aguja~25|Dinero en la alcancía~18|Pelota de golf~12|Moneda en la maquinita~8"],
+["Algo que haces cuando nadie te ve","Bailar~30|Cantar~25|Hablar solo~18|Sacarte los mocos~15|Comer del refri~10"],
+["Algo que te daría pena que vieran en tu celular","Las fotos~35|Los mensajes~25|El historial~20|Tus selfies feas~12|Las apps de citas~8"],
+["Algo que hace un hombre frente al espejo","Meter la panza~35|Peinarse~25|Sacar músculo~20|Echarse porras~12|Rasurarse~8"],
+["Algo que sale caliente","Café~35|Pan del horno~25|Tortillas~20|El agua de la regadera~12|El humo del escape~8"],
+["Algo que haces con la lengua","Hablar~30|Lamer una paleta~25|Probar la comida~20|Sacarla en las fotos~15|Trabalenguas~8"],
+["Algo que tiene cola","Perro~35|Gato~25|La fila del banco~15|Cometa~12|Vestido de novia~10"],
+["Algo que se hace a escondidas en el trabajo","Ver el celular~40|Dormir~20|Comer~18|Ver redes sociales~12|Buscar otro trabajo~8"],
+["Algo que le dices a alguien que ronca","¡Voltéate!~35|¡Cállate!~25|¡Pareces tráiler!~18|Ve al doctor~12|Te voy a grabar~8"],
+["Algo que se monta","Caballo~40|Bicicleta~25|Toro mecánico~15|Burro~12|Un negocio~6"],
+["Algo que hace una persona codo","No dejar propina~35|Pedir prestado~25|Dividir la cuenta al centavo~20|Reusar bolsas~12|Llevar su itacate~6"],
+["Excusa para no contestar el teléfono","Estaba en el baño~35|No tenía pila~25|Iba manejando~18|No lo escuché~15|Estaba dormido~7"],
+["Algo que se te sale cuando te ríes mucho","Lágrimas~40|Un gas~22|Un ronquido de puerquito~15|Mocos~12|Refresco por la nariz~8"],
+["Algo que hace un perro que tú harías si pudieras","Dormir todo el día~45|Sacar la cabeza por la ventana~20|Ladrarle a la gente~15|Comer del suelo~10|Rascarse la panza~8"],
+["Algo que siempre está mojado","El mar~30|La lengua~25|La esponja de la cocina~18|El piso del baño~15|La nariz del perro~10"],
+["Algo que contesta un mexicano cuando le preguntan cómo está","Bien, ¿y tú?~35|Aquí nomás~25|Echándole ganas~20|Sobreviviendo~12|Ahí la llevo~8"],
+["Algo que se rasura","Barba~40|Piernas~25|Bigote~15|Cabeza~12|Axilas~6"],
+["Algo que haces cuando empieza a temblar","Salir corriendo~40|Gritar~20|Agarrar al perro~15|Rezar~15|Grabar con el celular~8"],
+["Algo que dice mamá cuando dices \"no hay nada de comer\"","¡Hay huevos!~50|¡Abre bien el refri!~20|Hay frijoles~15|Hazte algo~10|Cuando yo era niña no había nada~5"],
+["Algo que te pide el doctor que hagas","Abrir la boca~35|Respirar hondo~25|Hacer ejercicio~18|Bajar de peso~14|Quitarte la ropa~8"],
+["Algo que se hace con un plátano","Comérselo~40|Licuado~22|Pan de plátano~15|Resbalarse con la cáscara~13|Freírlo~8"],
+["Algo que tiene botones","Camisa~35|Control remoto~30|Elevador~15|Celular viejito~12|Calculadora~6"],
+["Lugar donde no te gustaría quedarte encerrado","Elevador~40|Baño~25|Cajuela~15|Cárcel~12|Con tu suegra~6"],
+["Algo que hace la gente en el semáforo en rojo","Ver el celular~40|Sacarse los mocos~22|Maquillarse~15|Cantar~13|Comprar chicles~8"],
+["Algo que se te antoja a las 3 de la mañana","Tacos~45|Pan con algo~20|Cereal~15|Pizza~12|Volver a dormir~6"],
+["Algo que hacen los hombres cuando se enferman","Exagerar~45|Decir que se van a morir~25|Quejarse~15|Pedir apapachos~10|Ir al doctor~4"],
+["Algo que le pedirías al genio de la lámpara","Dinero~45|Más deseos~20|Amor~15|Salud~12|Viajar~6"],
+["Algo con lo que despiertas a alguien","Agua fría~30|Alarma~25|Un grito~20|Olor a café~15|Cosquillas~8"],
+["Algo que te quitas antes de meterte a la cama","Zapatos~40|Ropa~25|Lentes~15|Maquillaje~12|Calcetines~6"],
+["Algo que hace la gente en una boda","Bailar~35|Comer~25|Llorar~15|Emborracharse~15|Cachar el ramo~8"],
+["Algo que se hace en la oscuridad","Dormir~45|Ver películas~20|Tropezarse~15|Asustarse~12|Contar historias de terror~6"],
+["Algo que se hace con las dos manos","Aplaudir~35|Manejar~20|Rezar~15|Lavarte la cara~15|Amasar~10"],
+["Algo que se moja","El cabello~30|La ropa~25|El piso~20|Las plantas~15|Los pies~8"],
+["Algo que le grita la gente al árbitro","¡Ratero!~35|¡Vendido!~25|¡Ponte lentes!~20|Una grosería~15|¡Fuera!~5"],
+["Algo que se te olvida cuando sales con prisa","Las llaves~40|El celular~25|La cartera~18|Apagar la estufa~10|Cerrar la puerta~5"],
+["Algo que hace la gente cuando está a dieta","Comer a escondidas~40|Contar calorías~20|Quejarse de hambre~18|Pesarse diario~12|Empezar el lunes~10"]
+];
+const QS=[...QR.map(x=>[...x,'n']),...QG.map(x=>[...x,'g'])].map(([q,s,c])=>({c,q,a:s.split('|').map(x=>{const k=x.lastIndexOf('~');return [x.slice(0,k),+x.slice(k+1)]}).sort((a,b)=>b[1]-a[1])}));
+const CATS=[['mix','Mezcla'],['g','Generales chuscas'],['n','Navideñas y familia']];
+const pool=c=>[...QS.keys()].filter(i=>c==='mix'||!c||QS[i].c===c);
+const NS=[5,10,15,20,30,40,50];
+
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fresh=()=>({ver:0,phase:'setup',teams:[{n:'Los Tamales',s:0},{n:'Los Buñuelos',s:0}],N:10,r:0,order:[],ptr:0,q:null,rev:[],x:0,pot:0,turn:0,bonus:false,saved:null,steal:true,fin:true,cat:'mix',timer:null,fx:null,won:null,L:null});
+
+let S=fresh(),role=null,hist=[],lastFx=null,houseOpen=false,confirmNew=false,help=false;
+try{const d=JSON.parse(localStorage.getItem('cf100'));if(d&&d.ver&&Array.isArray(d.teams))S=d}catch(e){}
+const h=location.hash.slice(1);role=h==='pantalla'?'s':h==='presentador'?'p':null;
+lastFx=S.fx?.n??null;
+
+const save=()=>{try{localStorage.setItem('cf100',JSON.stringify(S))}catch(e){}};
+let peer=null,conns=[],code=null,typed='',netErr='',tries=0;
+const send=()=>conns.forEach(c=>{try{c.open&&c.send({t:'state',s:S})}catch(e){}});
+const bump=()=>{S.ver=Math.max(Date.now(),S.ver+1);save();send()};
+function set(fn){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift();fn(S);bump();render()}
+const fx=(s,t)=>{s.fx={n:Date.now()+Math.random(),t}};
+const mult=(s=S)=>{if(s.bonus)return 1;const d=Math.max(1,Math.round(s.N*.2));return s.r===s.N?3:s.r>s.N-1-d?2:1};
+const nextQ=s=>{const q=QS[s.order[s.ptr%s.order.length]];s.ptr++;return {q:q.q,a:q.a.map(x=>[...x])}};
+function loadQ(s,q){s.q=q||nextQ(s);s.rev=s.q.a.map(()=>false);s.x=0;s.pot=0;s.phase='play';s.timer=null;s.won=null}
+function award(s,t){s.teams[t].s+=s.pot;s.won={t,p:s.pot};s.pot=0;s.phase='over';s.timer=null;fx(s,'win')}
+function advance(s){if(s.r>=s.N){s.q=null;s.phase=s.fin?'finIntro':'end';fx(s,s.fin?'drum':'applause')}else{s.r++;loadQ(s);fx(s,'reveal')}}
+const lead=s=>s.teams.reduce((b,t,i)=>t.s>s.teams[b].s?i:b,0);
+const stl=s=>(s.turn+1)%s.teams.length;
+const DEF=['Los Tamales','Los Buñuelos','Los Romeritos','Los Ponches'];
+const winners=s=>{const m=Math.max(...s.teams.map(t=>t.s));return s.teams.map((t,i)=>t.s===m?i:-1).filter(i=>i>=0)};
+const ltotal=L=>L.ans.flat().reduce((t,a)=>t+(a?.p||0),0);
+
+const A={
+  role(v){role=v;location.hash=v==='s'?'pantalla':'presentador';audioOn();render();initNet()},
+  join(){const v=($('code')?.value||typed).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;code=v;try{localStorage.setItem('cf100join',v)}catch(e){}netErr='Buscando la tele…';render();connectHost()},
+  unjoin(){conns.forEach(c=>{try{c.close()}catch(e){}});conns=[];code=null;try{localStorage.removeItem('cf100join')}catch(e){}render()},
+  N(v){set(s=>{s.N=+v})},
+  cat(v){set(s=>{s.cat=v})},
+  teams(v){set(s=>{const n=+v;while(s.teams.length<n)s.teams.push({n:DEF[s.teams.length],s:0});s.teams.length=n;if(s.turn>=n)s.turn=0})},
+  steal(){set(s=>{s.steal=!s.steal})},
+  fin(){set(s=>{s.fin=!s.fin})},
+  start(){set(s=>{s.order=shuffle(pool(s.cat));s.ptr=0;s.r=1;s.teams.forEach(t=>t.s=0);s.L=null;s.bonus=false;s.saved=null;loadQ(s);fx(s,'win')})},
+  rev(i){i=+i;set(s=>{if(!s.q||s.rev[i])return;s.rev[i]=true;const p=s.q.a[i][1]*mult(s);
+    if(s.phase==='play'){s.pot+=p;fx(s,'ding');if(s.rev.every(Boolean))award(s,s.turn)}
+    else if(s.phase==='steal'){s.pot+=p;award(s,stl(s))}
+    else fx(s,'ding')})},
+  x(){set(s=>{if(s.phase!=='play')return;s.x=Math.min(3,s.x+1);fx(s,'buzz');if(s.x===3&&s.steal){s.phase='steal';s.timer={id:Date.now(),dur:10}}})},
+  nosteal(){set(s=>{if(s.phase==='steal')award(s,s.turn)})},
+  give(t){set(s=>{if(s.phase!=='over')award(s,+t)})},
+  all(){set(s=>{if(!s.q)return;s.rev=s.rev.map(()=>true);fx(s,'reveal')})},
+  next(){set(s=>{if(s.bonus){s.bonus=false;if(s.saved){Object.assign(s,s.saved);s.saved=null;s.timer=null;fx(s,'reveal')}else advance(s);return}advance(s)})},
+  skip(){set(s=>{loadQ(s);fx(s,'reveal')})},
+  turn(t){set(s=>{s.turn=+t})},
+  undo(){if(!hist.length)return;S=JSON.parse(hist.pop());bump();render()},
+  snd(t){set(s=>fx(s,t))},
+  house(){houseOpen=!houseOpen;render();if(houseOpen)$('hq')?.focus()},
+  houseGo(){const q=$('hq').value.trim();const a=[];for(let i=0;i<8;i++){const t=$('ha'+i).value.trim();if(t)a.push([t.slice(0,60),Math.max(1,Math.min(99,parseInt($('hp'+i).value)||10))])}
+    if(!q||!a.length){$('herr').textContent='Escribe la pregunta y al menos una respuesta.';return}
+    a.sort((x,y)=>y[1]-x[1]);houseOpen=false;
+    set(s=>{s.saved=s.phase==='over'?null:{q:s.q,rev:s.rev,x:s.x,pot:s.pot,phase:s.phase};loadQ(s,{q:q.slice(0,140),a});s.bonus=true;fx(s,'drum')})},
+  finGo(){set(s=>{const qs=[0,1,2,3,4].map(()=>nextQ(s));s.L={w:lead(s),qs,p:0,i:0,ans:[[],[]],done:false};s.phase='fin';s.timer=null;fx(s,'drum')})},
+  finTimer(){set(s=>{s.timer={id:Date.now(),dur:s.L.p?25:20}})},
+  fa(k){k=+k;set(s=>{const L=s.L;if(!L||L.done)return;const q=L.qs[L.i];const a=k>=0?q.a[k]:null;
+    L.ans[L.p][L.i]=a?{t:a[0],p:a[1]}:{t:k===-2?'Repetida':'✕',p:0};fx(s,a?'ding':'buzz');L.i++;
+    if(L.i>=5){if(L.p===0){L.p=1;L.i=0;s.timer=null}else{L.done=true;s.timer=null;fx(s,ltotal(L)>=200?'win':'sad')}}})},
+  finEnd(){set(s=>{if(s.L&&s.L.done)s.teams[s.L.w].s+=ltotal(s.L);s.phase='end';s.timer=null;fx(s,'applause')})},
+  end(){set(s=>{s.phase='end';s.timer=null;fx(s,'applause')})},
+  newg(){if(!confirmNew){confirmNew=true;render();setTimeout(()=>{confirmNew=false;render()},3500);return}
+    confirmNew=false;set(s=>{const t=s.teams.map(x=>({n:x.n,s:0}));const k={steal:s.steal,fin:s.fin,N:s.N,cat:s.cat};Object.assign(s,fresh(),k,{teams:t})})},
+  full(){const d=document.documentElement;(document.fullscreenElement?document.exitFullscreen():d.requestFullscreen?.())?.catch?.(()=>{})},
+  help(){help=!help;render()},
+  sound(){audioOn();render()}
+};
+
+/* ---------- audio (sintetizado) ---------- */
+let ctx=null;
+function audioOn(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.()}catch(e){}}
+function tone(f,d,type='sine',v=.25,t0=0,f2){if(!ctx)return;const t=ctx.currentTime+t0,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d+.05)}
+function noise(d,v=.2,t0=0,hp=800,shape){if(!ctx)return;const n=Math.floor(ctx.sampleRate*d),b=ctx.createBuffer(1,n,ctx.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*(shape?shape(i/n):1);const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type='highpass';f.frequency.value=hp;g.gain.value=v;s.connect(f).connect(g).connect(ctx.destination);s.start(ctx.currentTime+t0)}
+const SND={
+  ding(){tone(1046,.5,'triangle',.3);tone(1568,.7,'triangle',.25,.12)},
+  buzz(){if(!ctx)return;const t=ctx.currentTime,g=ctx.createGain(),f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1500;f.Q.value=5;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.4,t+.02);g.gain.setValueAtTime(.4,t+1);g.gain.exponentialRampToValueAtTime(.001,t+1.3);f.connect(g).connect(ctx.destination);
+    [[146,'sawtooth'],[152,'sawtooth'],[73,'square']].forEach(([fr,ty])=>{const o=ctx.createOscillator();o.type=ty;o.frequency.setValueAtTime(fr,t);o.frequency.linearRampToValueAtTime(fr*.93,t+1.25);o.connect(f);o.start(t);o.stop(t+1.35)})},
+  sad(){if(!ctx)return;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1100;f.connect(ctx.destination);
+    [[392,.42],[370,.42],[349,.42],[330,1.5]].reduce((t0,[fr,d],i)=>{const t=ctx.currentTime+t0,o=ctx.createOscillator(),g=ctx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(fr,t);
+      if(i===3){const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=6;lg.gain.value=9;l.connect(lg).connect(o.frequency);l.start(t);l.stop(t+d);o.frequency.linearRampToValueAtTime(fr*.94,t+d)}
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.04);g.gain.setValueAtTime(.3,t+d-.12);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(f);o.start(t);o.stop(t+d+.05);return t0+d},0)},
+  crick(){for(let k=0;k<5;k++)for(let j=0;j<3;j++)tone(4300,.035,'sine',.12,k*.55+j*.06)},
+  win(){SND.ding();[523,659,784,1047].forEach((f,i)=>tone(f,.35,'triangle',.25,.35+i*.12));tone(1047,.8,'triangle',.2,.85)},
+  reveal(){[392,523,659].forEach((f,i)=>tone(f,.2,'triangle',.2,i*.08))},
+  applause(){noise(2.6,.35,0,1500,x=>(.5+.5*Math.random())*Math.min(1,x*8)*(1-x))},
+  boo(){tone(220,1.4,'sawtooth',.18,0,90);tone(165,1.4,'sawtooth',.15,.05,70)},
+  drum(){for(let i=0;i<22;i++)noise(.06,.25,i*.07,300);noise(.5,.5,1.6,100);tone(80,.5,'sine',.5,1.6)}
+};
+const play=t=>{audioOn();try{SND[t]?.()}catch(e){}};
+
+/* ---------- timer local ---------- */
+let tm={id:null,end:0,fired:true},shown=new Set(),shownQ=null;
+function syncTimer(){if(S.timer&&S.timer.id!==tm.id)tm={id:S.timer.id,end:Date.now()+S.timer.dur*1000,fired:false};if(!S.timer)tm={id:null,end:0,fired:true}}
+setInterval(()=>{if(!tm.id)return;const left=Math.max(0,Math.ceil((tm.end-Date.now())/1000));document.querySelectorAll('.tmr,.tmrbig').forEach(e=>e.textContent=left);if(!left&&!tm.fired){tm.fired=true;if(role==='s')play('buzz')}},200);
+
+/* ---------- vistas ---------- */
+const snow=(n=40)=>`<div class="snow">${Array.from({length:n},()=>`<i style="left:${Math.random()*100}%;animation-duration:${6+Math.random()*8}s;animation-delay:-${Math.random()*14}s;transform:scale(${.4+Math.random()})"></i>`).join('')}</div>`;
+const confetti=()=>`<div class="snow conf">${Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#ffc23a','#fff','#2fbf71','#ff5c6c'][i%4]};animation-duration:${3+Math.random()*4}s;animation-delay:-${Math.random()*6}s;transform:rotate(${Math.random()*180}deg)"></i>`).join('')}</div>`;
+const tn=i=>esc(S.teams[i]?.n);
+
+function chooser(){return `<div class="poster">${snow()}<h1>100 familiares dijeron</h1><p>Abre esta página en la tele y en tu tablet. ¿Qué papel tiene este aparato?</p>
+<div class="roles"><button data-a="role" data-v="s"><b>Pantalla</b><span>Para la tele o la compu que ve toda la familia</span></button>
+<button data-a="role" data-v="p"><b>Presentador</b><span>Para tu tablet: la tarjeta con las respuestas</span></button></div></div>`}
+
+function screen(){
+  const p=S.phase,sound=(!ctx||ctx.state!=='running')?`<div class="sound"><button data-a="sound">Toca para activar el sonido</button></div>`:'';
+  const corner=`<div class="corner" style="opacity:1"><span id="net">${netHtml()}</span></div><div class="corner" style="bottom:60px"><button data-a="full">Pantalla completa</button><button data-a="help">Teclado</button></div>`+(help?`<div class="help"><b>Sin tablet, con el teclado:</b><br>1–8 voltear respuesta · X error · A–D dar bolsa · T cambiar turno · R revelar todo · N siguiente · Z deshacer</div>`:'');
+  let body='';
+  if(p==='setup')body=`<div class="poster">${snow()}<h1>100 familiares dijeron</h1><div class="big">${S.teams.map((t,i)=>`<span style="white-space:nowrap">${tn(i)}</span>`).join(' <span style="color:#fff">vs</span> ')}</div><p>${S.N} rondas · esperando al presentador…</p>${code?`<p>Código para la tablet</p><div class="big" style="font-size:clamp(44px,9vw,120px);letter-spacing:.04em">${esc(code)}</div>`:''}</div>`;
+  else if(p==='finIntro')body=`<div class="poster">${snow()}<p>Termina el juego normal. Va ganando</p><div class="big">${tn(lead(S))}</div><h1>¡Final relámpago!</h1><p>Dos jugadores, 5 preguntas, contra reloj. Meta: 200 puntos.</p></div>`;
+  else if(p==='end'){const W=winners(S),rk=S.teams.map((t,i)=>i).sort((a,b)=>S.teams[b].s-S.teams[a].s);
+    body=`<div class="poster">${confetti()}<p>${W.length>1?'¡Empate navideño!':'¡Los campeones de la Navidad son…!'}</p><h1>${W.map(tn).join(' y ')}</h1><p>${rk.map(i=>`${tn(i)}: <b>${S.teams[i].s}</b>`).join(' · ')}</p>${S.L&&S.L.done?`<p>Final relámpago: ${ltotal(S.L)} puntos${ltotal(S.L)>=200?' ¡meta lograda!':''}</p>`:''}<p>¡Feliz Navidad!</p></div>`}
+  else if(p==='fin'){const L=S.L,tot=ltotal(L),hide=L.p===1&&!L.done;
+    const col=k=>`<div class="lcol"><h3>Jugador ${k+1}</h3>${[0,1,2,3,4].map(i=>{const a=L.ans[k][i];return a?(k===0&&hide?`<div class="lrow hid">••••••<span class="p">••</span></div>`:`<div class="lrow">${esc(a.t)}<span class="p">${a.p}</span></div>`):`<div class="lrow"></div>`}).join('')}</div>`;
+    const cur=L.done?'':esc(L.qs[L.i].q);
+    body=`<div class="sb"><div class="qline"><div class="meta"><span class="m">Final relámpago</span><span>${tn(L.w)}</span>${L.done?'':`<span>Jugador ${L.p+1} · pregunta ${L.i+1} de 5</span>`}</div><h2>${L.done?(tot>=200?'¡LO LOGRARON!':'¡Casi lo logran!'):cur}</h2></div>
+    <div class="foot">${S.timer?`<div class="tmrbig">${S.timer.dur}</div>`:''}</div>
+    <div class="lb">${col(0)}${col(1)}</div>
+    <div class="ltot">${hide?'•••':tot} <small>/ 200</small></div></div>`}
+  else{const m=mult(),n=S.q.a.length,rows=Math.ceil(n/2),other=1-S.turn;
+    if(shownQ!==S.q.q){shownQ=S.q.q;shown=new Set()}const slots=S.q.a.map((a,i)=>S.rev[i]?`<div class="slot on${shown.has(i)?'':' new'}"><span class="t">${esc(a[0])}</span><span class="p">${a[1]*m}</span></div>`:`<div class="slot off"><i>${i+1}</i></div>`).join('');
+    S.rev.forEach((r,i)=>r&&shown.add(i));
+    let foot=`<div class="xs">${[0,1,2].map(i=>`<span class="${i<S.x?'hit':''}">✕</span>`).join('')}</div>`;
+    if(p==='steal')foot=`<div class="banner red">¡${tn(stl(S))} puede robar!</div>${S.timer?`<div class="tmrbig">${S.timer.dur}</div>`:''}`;
+    if(p==='over'&&S.won)foot=`<div class="banner">+${S.won.p} para ${tn(S.won.t)}</div>`;
+    const nt=S.teams.length,hl=Math.ceil(nt/2),tm=i=>`<div class="team ${S.turn===i&&p!=='over'?'on':''}">${tn(i)}<b>${S.teams[i].s}</b></div>`;
+    body=`<div class="sb"><div class="top${nt>2?' many':''}" style="grid-template-columns:repeat(${hl},minmax(0,1fr)) auto repeat(${nt-hl},minmax(0,1fr))">${S.teams.slice(0,hl).map((t,i)=>tm(i)).join('')}<div class="pot">${S.pot}<small>en la bolsa</small></div>${S.teams.slice(hl).map((t,i)=>tm(i+hl)).join('')}</div>
+    <div class="qline"><div class="meta">${S.bonus?'<span class="m">Pregunta de la casa</span>':`<span>Ronda ${S.r} de ${S.N}</span>`}${m>1?`<span class="m">¡Puntos ${m===2?'dobles':'triples'}!</span>`:''}</div><h2>${esc(S.q.q)}</h2></div>
+    <div class="board" style="grid-template-rows:repeat(${rows},minmax(0,1fr))">${slots}</div>
+    <div class="foot">${foot}</div></div>`}
+  return body+corner+sound;
+}
+
+function connChip(){return conns.length?`<span class="chip ok">Tele conectada · ${esc(code)}</span>`:`<span class="chip warn">Sin tele</span>`}
+function joinBar(){if(conns.length)return '';return `<div class="alert gold" style="align-items:end"><label style="flex:1 1 220px;display:grid;gap:4px">Escribe el código que aparece en la tele<input id="code" value="${esc(typed||code||'')}" placeholder="Ej. TAMAL27" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"></label><button class="b-dark" data-a="join">Conectar</button>${netErr?`<span style="flex-basis:100%;font-weight:700">${esc(netErr)}</span>`:''}</div>`}
+function netHtml(){return code?`<span style="background:#0008;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:14px">Código: ${esc(code)} · ${conns.length?'tablet conectada ✓':'sin tablet'}</span>`:''}
+
+function presenter(){
+  const p=S.phase;let o=`<div class="pv">${joinBar()}`;
+  if(p==='setup'){
+    o+=`<div class="phead"><h2>Preparar partida</h2>${connChip()}</div><div class="setup">
+    <div><b>¿Cuántos equipos?</b><div class="nchips" style="margin-top:8px">${[2,3,4].map(n=>`<button data-a="teams" data-v="${n}" class="${S.teams.length===n?'on':''}">${n}</button>`).join('')}</div></div>
+    <div class="row">${S.teams.map((t,i)=>`<label>Equipo ${i+1}<input id="t${i}" value="${tn(i)}" maxlength="24"></label>`).join('')}</div>
+    <div><b>¿Cuántas rondas?</b><div class="nchips" style="margin-top:8px">${NS.map(n=>`<button data-a="N" data-v="${n}" class="${S.N===n?'on':''}">${n}</button>`).join('')}</div>
+    <p class="note">Los puntos valen doble en las penúltimas rondas y triple en la última.</p></div>
+    <div><b>¿Qué preguntas?</b><div class="nchips" style="margin-top:8px">${CATS.map(([v,l])=>`<button data-a="cat" data-v="${v}" class="${(S.cat||'mix')===v?'on':''}" style="font-family:Nunito;font-weight:800;font-size:17px">${l}</button>`).join('')}</div>
+    <p class="note">${pool(S.cat).length} preguntas disponibles${pool(S.cat).length<S.N+5?' — con tantas rondas algunas se van a repetir':''}.</p></div>
+    <button class="tog ${S.steal?'on':''}" data-a="steal"><i></i><span>Robo con reloj<small>A la tercera ✕, el otro equipo tiene 10 s para robar la bolsa.</small></span></button>
+    <button class="tog ${S.fin?'on':''}" data-a="fin"><i></i><span>Final relámpago<small>Al terminar, el equipo ganador juega 5 preguntas rápidas por 200 puntos.</small></span></button>
+    <button class="b-red go" data-a="start">¡Empezar el juego!</button></div>`;
+  }
+  else if(p==='finIntro'){o+=`<div class="phead"><h2>Fin del juego normal</h2>${connChip()}</div>
+    <p class="pq">Va ganando ${tn(lead(S))} (${S.teams.map(t=>t.s).join(' – ')}).</p>
+    <p>Elige dos jugadores de ese equipo. El jugador 2 sale del cuarto mientras contesta el jugador 1.</p>
+    <div class="acts"><button class="b-red go" data-a="finGo">Empezar final relámpago</button><button class="b-line" data-a="end">Terminar sin final</button></div>`}
+  else if(p==='fin'){const L=S.L,tot=ltotal(L);
+    o+=`<div class="phead"><h2>Final relámpago</h2><span class="chip m">${tn(L.w)}</span>${connChip()}</div>`;
+    if(L.done){o+=`<p class="pq">Total: ${tot} de 200 — ${tot>=200?'¡lo lograron!':'no llegaron.'}</p><p class="note">Al terminar, estos puntos se suman a ${tn(L.w)}.</p><div class="acts"><button class="b-red go" data-a="finEnd">Ver campeones</button><button class="b-line" data-a="undo">Deshacer</button></div>`}
+    else{const q=L.qs[L.i];
+      o+=`<div class="alert gold"><span>Jugador ${L.p+1} · pregunta ${L.i+1} de 5</span><span>${S.timer?`<span class="tmr">${S.timer.dur}</span> s`:''}</span><button class="b-dark" data-a="finTimer">Iniciar reloj (${L.p?25:20} s)</button></div>
+      <p class="pq">${esc(q.q)}</p><p class="note">Toca la respuesta que dijo. Ya contestó:${L.p===1?' '+L.ans[0].map(a=>esc(a?.t)).join(', '):' —'}</p>
+      <div class="ans">${q.a.map((a,k)=>`<button data-a="fa" data-v="${k}"><span class="n">${k+1}</span>${esc(a[0])}<span class="p">${a[1]}</span></button>`).join('')}</div>
+      <div class="acts"><button class="b-red" data-a="fa" data-v="-1">No está en la tabla (0)</button>${L.p===1?`<button class="b-line" data-a="fa" data-v="-2">Repetida (0)</button>`:''}<button class="b-line" data-a="undo">Deshacer</button></div>`}}
+  else if(p==='end'){const W=winners(S);
+    o+=`<div class="phead"><h2>¡Se acabó!</h2>${connChip()}</div><p class="pq">${W.length>1?'Empate entre '+W.map(tn).join(' y '):'Ganó '+tn(W[0])}</p><p>${S.teams.map((t,i)=>`${tn(i)}: <b>${t.s}</b>`).join(' · ')}</p>
+    <div class="acts"><button class="b-gold" data-a="snd" data-v="applause">Aplausos</button><button class="b-red" data-a="newg">${confirmNew?'¿Seguro? Toca otra vez':'Nueva partida'}</button></div>`}
+  else{const m=mult(),other=stl(S),pl=p==='play';
+    o+=`<div class="phead"><h2>${S.bonus?'Pregunta de la casa':`Ronda ${S.r} de ${S.N}`}</h2>${m>1?`<span class="chip m">Puntos ×${m}</span>`:''}${connChip()}</div>
+    <div class="ppot">Bolsa <b>${S.pot}</b></div><div class="scores" style="grid-template-columns:repeat(${S.teams.length},minmax(0,1fr))">${S.teams.map((t,i)=>`<button data-a="turn" data-v="${i}" class="${S.turn===i?'on':''}">${tn(i)}<b>${t.s}</b><small>${S.turn===i?'tiene el turno':'tocar para dar turno'}</small></button>`).join('')}</div>`;
+    if(p==='steal')o+=`<div class="alert"><span>¡Robo para ${tn(other)}! <span class="tmr">${S.timer?.dur??''}</span> — si aciertan, toca su respuesta.</span><button class="b-gold" data-a="nosteal">No robaron: bolsa a ${tn(S.turn)}</button></div>`;
+    if(p==='over'&&S.won)o+=`<div class="alert gold"><span>+${S.won.p} para ${tn(S.won.t)}. Revela las que falten o pasa a la siguiente.</span></div>`;
+    o+=`<p class="pq">${esc(S.q.q)}</p><div class="ans">${S.q.a.map((a,i)=>`<button data-a="rev" data-v="${i}" class="${S.rev[i]?'done':''}"><span class="n">${i+1}</span>${esc(a[0])}<span class="p">${a[1]}</span></button>`).join('')}</div>
+    <div class="acts"><button class="b-red xbtn" data-a="x" ${pl?'':'disabled'}>✕ Error (${S.x}/3)</button>
+    ${S.teams.map((t,i)=>`<button class="b-pine" data-a="give" data-v="${i}" ${p==='over'?'disabled':''}>Bolsa a ${tn(i)}</button>`).join('')}
+    <button class="b-line" data-a="all">Revelar todo</button>
+    <button class="${p==='over'?'b-gold':'b-line'}" data-a="next">${S.bonus?'Volver al juego':S.r>=S.N?'Terminar juego':'Siguiente ronda'}</button>
+    <button class="b-line" data-a="undo" ${hist.length?'':'disabled'}>Deshacer</button></div>
+    <div class="sec"><h3>Sonidos</h3><div class="row"><button class="b-line" data-a="snd" data-v="applause">Aplausos</button><button class="b-line" data-a="snd" data-v="boo">Abucheo</button><button class="b-line" data-a="snd" data-v="drum">Redoble</button><button class="b-line" data-a="snd" data-v="ding">Campana</button><button class="b-line" data-a="snd" data-v="buzz">¡Eeeh!</button><button class="b-line" data-a="snd" data-v="sad">Trombón triste</button><button class="b-line" data-a="snd" data-v="crick">Grillos (silencio incómodo)</button></div></div>
+    <div class="sec"><h3>Más</h3><div class="row"><button class="b-gold" data-a="house">${houseOpen?'Cerrar':'Pregunta de la casa'}</button><button class="b-line" data-a="skip">Cambiar pregunta</button><button class="b-line" data-a="newg">${confirmNew?'¿Seguro? Toca otra vez':'Nueva partida'}</button></div>`;
+    if(houseOpen)o+=`<div style="margin-top:14px;display:grid;gap:8px"><p class="note">Una pregunta sobre tu familia. Escribe las respuestas y cuántos puntos vale cada una; se juega como ronda extra.</p>
+      <input id="hq" placeholder="Ej. ¿Qué es lo que más repite el abuelo?" maxlength="140">
+      <div class="hgrid">${Array.from({length:8},(_,i)=>`<input id="ha${i}" placeholder="Respuesta ${i+1}" maxlength="60"><input id="hp${i}" type="number" inputmode="numeric" min="1" max="99" placeholder="pts" value="${[35,25,15,10,8,4,2,1][i]}">`).join('')}</div>
+      <p id="herr" class="note" style="color:#e21f2f"></p><button class="b-red" data-a="houseGo">Lanzar a la tele</button></div>`;
+    o+=`</div>`}
+  return o+`</div>`;
+}
+
+function render(){
+  syncTimer();
+  const app=$('app');
+  app.innerHTML=role==='s'?screen():role==='p'?presenter():chooser();
+  document.body.style.background=role==='s'?'#062a1c':'';
+  if(role==='s'&&S.fx&&S.fx.n!==lastFx){lastFx=S.fx.n;play(S.fx.t);if(S.fx.t==='buzz'&&(S.phase==='play'||S.phase==='steal')){const b=$('bigx');b.innerHTML='<span>✕</span>'.repeat(Math.max(1,S.x));b.className='show';clearTimeout(render.t);render.t=setTimeout(()=>b.className='',1300);if(S.x===3){clearTimeout(render.s);render.s=setTimeout(()=>play('sad'),1250)}}}
+  else if(S.fx)lastFx=S.fx.n;
+}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b.dataset.v)});
+document.addEventListener('input',e=>{if(e.target.id==='code')typed=e.target.value;const m=/^t([0-3])$/.exec(e.target.id);if(m){S.teams[+m[1]].n=e.target.value.slice(0,24)||'Equipo '+(+m[1]+1);bump()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='code'&&e.key==='Enter'){A.join();return}if(role!=='s'||e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
+  if(/^[1-8]$/.test(k)){if(S.phase==='fin'){const q=S.L?.qs?.[S.L.i];if(q&&+k<=q.a.length)A.fa(+k-1)}else if(S.q&&+k<=S.q.a.length)A.rev(+k-1)}
+  else if(k==='x')S.phase==='fin'?A.fa(-1):S.phase==='steal'?A.nosteal():A.x();
+  else if('abcd'.includes(k)&&'abcd'.indexOf(k)<S.teams.length)A.give('abcd'.indexOf(k));else if(k==='t')A.turn((S.turn+1)%S.teams.length);
+  else if(k==='r')A.all();else if(k==='z')A.undo();else if(k==='f')A.full();
+  else if(k==='n'){const p=S.phase;if(p==='setup')A.start();else if(p==='finIntro')A.finGo();else if(p==='fin')S.L.done?A.finEnd():A.finTimer();else if(p!=='end')A.next()}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);const r=h==='pantalla'?'s':h==='presentador'?'p':null;if(r!==role){role=r;render()}});
+
+/* ---------- conexión tablet <-> tele (PeerJS) ---------- */
+const PFX='cf100fam-v1-',WORDS=['TAMAL','PONCHE','PAVO','UVAS','CANELA','POSADA','ESFERA','REYES','ROMPOPE','BUNUELO'];
+const paint=()=>{if(role==='p')render();else{const e=$('net');if(e)e.innerHTML=netHtml();if(S.phase==='setup'&&role==='s')render()}};
+const valid=x=>x&&typeof x==='object'&&typeof x.ver==='number'&&Array.isArray(x.teams)&&x.teams.length>=2&&x.teams.length<=4;
+function addConn(c){
+  c.on('open',()=>{conns=conns.filter(x=>x!==c&&x.open).concat(c);netErr='';try{if(S.ver)c.send({t:'state',s:S})}catch(e){}paint()});
+  c.on('data',d=>{if(d&&d.t==='state'&&valid(d.s)&&d.s.ver>S.ver){S=d.s;save();render()}});
+  c.on('close',()=>{conns=conns.filter(x=>x!==c);paint()});
+  c.on('error',()=>{});
+}
+function startHost(){
+  if(typeof Peer==='undefined'){netErr='Sin internet';return}
+  try{code=localStorage.getItem('cf100host')}catch(e){}
+  if(!code||tries>5){code=WORDS[Math.floor(Math.random()*WORDS.length)]+(10+Math.floor(Math.random()*90));tries=0}
+  try{localStorage.setItem('cf100host',code)}catch(e){}
+  peer?.destroy?.();peer=new Peer(PFX+code);
+  peer.on('open',()=>{tries=0;paint()});
+  peer.on('connection',addConn);
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  peer.on('error',e=>{if(e.type==='unavailable-id'){tries++;setTimeout(startHost,3000)}else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){setTimeout(startHost,4000)}});
+  paint();
+}
+function connectHost(){
+  if(typeof Peer==='undefined'){netErr='No cargó la conexión: revisa el internet de la tablet.';render();return}
+  if(!code)return;
+  const go=()=>{const c=peer.connect(PFX+code,{reliable:true});addConn(c)};
+  if(!peer||peer.destroyed){peer=new Peer();peer.on('open',go);
+    peer.on('error',e=>{if(e.type==='peer-unavailable'){netErr='No encuentro una tele con el código '+code+'. Revisa que esté abierta en Pantalla.';render()}});
+    peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}})}
+  else if(peer.open)go();
+}
+function initNet(){if(role==='s'&&!peer)startHost();if(role==='p'){try{code=code||localStorage.getItem('cf100join')}catch(e){}if(code&&!conns.length)connectHost()}}
+setInterval(()=>{if(role==='p'&&code&&!conns.some(c=>c.open))connectHost()},5000);
+setInterval(()=>{if(role==='p'&&S.ver)send()},4000);
+
+window.claude?.hot?.snapshot?.(()=>({S,role}));
+const boot=d=>{if(d?.S?.ver>S.ver&&Array.isArray(d.S.teams)){S=d.S;lastFx=S.fx?.n??null}if(d?.role&&!role)role=d.role;render();initNet()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
