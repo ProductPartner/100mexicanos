@@ -302,7 +302,7 @@ const NS=[5,10,15,20,30,40,50];
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const fresh=()=>({ver:0,phase:'setup',teams:[{n:'Los Tamales',s:0},{n:'Los Buñuelos',s:0}],N:10,r:0,order:[],ptr:0,q:null,rev:[],x:0,pot:0,turn:0,bonus:false,saved:null,steal:true,fin:true,cat:'mix',timer:null,fx:null,won:null,L:null});
+const fresh=()=>({ver:0,phase:'setup',teams:[{n:'Los Tamales',s:0},{n:'Los Buñuelos',s:0}],N:10,r:0,order:[],ptr:0,q:null,rev:[],x:0,pot:0,turn:0,bonus:false,saved:null,steal:true,fin:true,voice:true,cat:'mix',timer:null,fx:null,won:null,L:null});
 
 let S=fresh(),role=null,hist=[],lastFx=null,houseOpen=false,confirmNew=false,help=false;
 try{const d=JSON.parse(localStorage.getItem('cf100'));if(d&&d.ver&&Array.isArray(d.teams))S=d}catch(e){}
@@ -335,9 +335,10 @@ const A={
   teams(v){set(s=>{const n=+v;while(s.teams.length<n)s.teams.push({n:DEF[s.teams.length],s:0});s.teams.length=n;if(s.turn>=n)s.turn=0})},
   steal(){set(s=>{s.steal=!s.steal})},
   fin(){set(s=>{s.fin=!s.fin})},
+  voice(){set(s=>{s.voice=s.voice===false})},
   start(){set(s=>{s.order=shuffle(pool(s.cat));s.ptr=0;s.r=1;s.teams.forEach(t=>t.s=0);s.L=null;s.bonus=false;s.saved=null;loadQ(s);fx(s,'win')})},
   rev(i){i=+i;set(s=>{if(!s.q||s.rev[i])return;s.rev[i]=true;const p=s.q.a[i][1]*mult(s);
-    if(s.phase==='play'){s.pot+=p;fx(s,'ding');if(s.rev.every(Boolean))award(s,s.turn)}
+    if(s.phase==='play'){s.pot+=p;fx(s,'ding');s.fx.i=i;if(s.rev.every(Boolean))award(s,s.turn)}
     else if(s.phase==='steal'){s.pot+=p;award(s,stl(s))}
     else fx(s,'ding')})},
   x(){set(s=>{if(s.phase!=='play')return;s.x=Math.min(3,s.x+1);fx(s,'buzz');if(s.x===3&&s.steal){s.phase='steal';s.timer={id:Date.now(),dur:10}}})},
@@ -362,34 +363,63 @@ const A={
   finEnd(){set(s=>{if(s.L&&s.L.done)s.teams[s.L.w].s+=ltotal(s.L);s.phase='end';s.timer=null;fx(s,'applause')})},
   end(){set(s=>{s.phase='end';s.timer=null;fx(s,'applause')})},
   newg(){if(!confirmNew){confirmNew=true;render();setTimeout(()=>{confirmNew=false;render()},3500);return}
-    confirmNew=false;set(s=>{const t=s.teams.map(x=>({n:x.n,s:0}));const k={steal:s.steal,fin:s.fin,N:s.N,cat:s.cat};Object.assign(s,fresh(),k,{teams:t})})},
+    confirmNew=false;set(s=>{const t=s.teams.map(x=>({n:x.n,s:0}));const k={steal:s.steal,fin:s.fin,voice:s.voice,N:s.N,cat:s.cat};Object.assign(s,fresh(),k,{teams:t})})},
   full(){const d=document.documentElement;(document.fullscreenElement?document.exitFullscreen():d.requestFullscreen?.())?.catch?.(()=>{})},
   help(){help=!help;render()},
   sound(){audioOn();render()}
 };
 
-/* ---------- audio (sintetizado) ---------- */
-let ctx=null;
-function audioOn(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.()}catch(e){}}
-function tone(f,d,type='sine',v=.25,t0=0,f2){if(!ctx)return;const t=ctx.currentTime+t0,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d+.05)}
-function noise(d,v=.2,t0=0,hp=800,shape){if(!ctx)return;const n=Math.floor(ctx.sampleRate*d),b=ctx.createBuffer(1,n,ctx.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*(shape?shape(i/n):1);const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type='highpass';f.frequency.value=hp;g.gain.value=v;s.connect(f).connect(g).connect(ctx.destination);s.start(ctx.currentTime+t0)}
+/* ---------- audio (sintetizado, estilo caricatura) ---------- */
+let ctx=null,master=null;
+function audioOn(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createDynamicsCompressor();master.connect(ctx.destination)}ctx.resume?.()}catch(e){}}
+const R=(a,b)=>a+Math.random()*(b-a);
+function env(g,t,v,a,d,rel=.05){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.setValueAtTime(v,t+Math.max(a,d-rel));g.gain.exponentialRampToValueAtTime(.0008,t+d)}
+function tone(f,d,type='sine',v=.25,t0=0,f2,dest){if(!ctx)return;const t=ctx.currentTime+t0,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(dest||master);o.start(t);o.stop(t+d+.05)}
+function noise(d,v=.2,t0=0,type='highpass',freq=800,q=1,shape){if(!ctx)return;const n=Math.max(1,Math.floor(ctx.sampleRate*d)),b=ctx.createBuffer(1,n,ctx.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*(shape?shape(i/n):1);const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=v;s.connect(f).connect(g).connect(master);s.start(ctx.currentTime+t0)}
+/* voz con formantes: e, u, a, o */
+const VOW={e:[[530,9,1],[1840,11,.7],[2480,12,.35]],u:[[320,8,1],[800,9,.45],[2240,12,.15]],a:[[800,7,1],[1200,8,.6],[2500,12,.25]],o:[[500,8,1],[900,9,.5],[2400,12,.2]]};
+function voice(f0,vw,d,t0=0,v=.4,f1,vib=5.5,vd=.03){if(!ctx)return;const t=ctx.currentTime+t0,o=ctx.createOscillator(),l=ctx.createOscillator(),lg=ctx.createGain(),g=ctx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+d);
+  l.frequency.value=vib;lg.gain.value=f0*vd;l.connect(lg).connect(o.frequency);env(g,t,v,.04,d,.15);g.connect(master);
+  VOW[vw].forEach(([f,q,a])=>{const bp=ctx.createBiquadFilter(),ga=ctx.createGain();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=q;ga.gain.value=a*3;o.connect(bp).connect(ga).connect(g)});
+  o.start(t);l.start(t);o.stop(t+d+.05);l.stop(t+d+.05)}
+function wah(f,d,t0,v=.3){if(!ctx)return;const t=ctx.currentTime+t0,o=ctx.createOscillator(),lp=ctx.createBiquadFilter(),g=ctx.createGain();o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.Q.value=8;lp.frequency.setValueAtTime(350,t);lp.frequency.linearRampToValueAtTime(1800,t+d*.35);lp.frequency.linearRampToValueAtTime(400,t+d);env(g,t,v,.03,d,.1);o.connect(lp).connect(g).connect(master);o.start(t);o.stop(t+d+.05);return o}
 const SND={
-  ding(){tone(1046,.5,'triangle',.3);tone(1568,.7,'triangle',.25,.12)},
-  buzz(){if(!ctx)return;const t=ctx.currentTime,g=ctx.createGain(),f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1500;f.Q.value=5;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.4,t+.02);g.gain.setValueAtTime(.4,t+1);g.gain.exponentialRampToValueAtTime(.001,t+1.3);f.connect(g).connect(ctx.destination);
-    [[146,'sawtooth'],[152,'sawtooth'],[73,'square']].forEach(([fr,ty])=>{const o=ctx.createOscillator();o.type=ty;o.frequency.setValueAtTime(fr,t);o.frequency.linearRampToValueAtTime(fr*.93,t+1.25);o.connect(f);o.start(t);o.stop(t+1.35)})},
-  sad(){if(!ctx)return;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1100;f.connect(ctx.destination);
-    [[392,.42],[370,.42],[349,.42],[330,1.5]].reduce((t0,[fr,d],i)=>{const t=ctx.currentTime+t0,o=ctx.createOscillator(),g=ctx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(fr,t);
-      if(i===3){const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=6;lg.gain.value=9;l.connect(lg).connect(o.frequency);l.start(t);l.stop(t+d);o.frequency.linearRampToValueAtTime(fr*.94,t+d)}
-      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.04);g.gain.setValueAtTime(.3,t+d-.12);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(f);o.start(t);o.stop(t+d+.05);return t0+d},0)},
-  crick(){for(let k=0;k<5;k++)for(let j=0;j<3;j++)tone(4300,.035,'sine',.12,k*.55+j*.06)},
-  win(){SND.ding();[523,659,784,1047].forEach((f,i)=>tone(f,.35,'triangle',.25,.35+i*.12));tone(1047,.8,'triangle',.2,.85)},
-  reveal(){[392,523,659].forEach((f,i)=>tone(f,.2,'triangle',.2,i*.08))},
-  applause(){noise(2.6,.35,0,1500,x=>(.5+.5*Math.random())*Math.min(1,x*8)*(1-x))},
-  boo(){tone(220,1.4,'sawtooth',.18,0,90);tone(165,1.4,'sawtooth',.15,.05,70)},
-  drum(){for(let i=0;i<22;i++)noise(.06,.25,i*.07,300);noise(.5,.5,1.6,100);tone(80,.5,'sine',.5,1.6)}
+  ding(){[0,.16].forEach(t0=>[[1,1],[2.76,.45],[5.4,.2]].forEach(([m,a])=>tone(1318*m,1.1,'sine',.28*a,t0)));[2093,2637,3136,4186].forEach((f,i)=>tone(f,.25,'triangle',.07,.32+i*.05))},
+  buzz(){voice(175,'e',1.15,0,.55,150,7,.05);tone(87,1.1,'square',.08)},
+  honk(){[0,.28].forEach(t0=>{if(!ctx)return;const t=ctx.currentTime+t0,bp=ctx.createBiquadFilter(),g=ctx.createGain();bp.type='bandpass';bp.frequency.value=1000;bp.Q.value=2.5;env(g,t,.5,.01,.22,.06);bp.connect(g).connect(master);[370,445].forEach(f=>{const o=ctx.createOscillator();o.type='square';o.frequency.setValueAtTime(f*.9,t);o.frequency.linearRampToValueAtTime(f*1.05,t+.06);o.frequency.linearRampToValueAtTime(f*.95,t+.22);o.connect(bp);o.start(t);o.stop(t+.25)})})},
+  boing(){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),l=ctx.createOscillator(),lg=ctx.createGain(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(520,t+.7);l.frequency.setValueAtTime(22,t);l.frequency.linearRampToValueAtTime(8,t+.8);lg.gain.setValueAtTime(140,t);lg.gain.exponentialRampToValueAtTime(5,t+.8);l.connect(lg).connect(o.frequency);env(g,t,.45,.005,.85,.2);o.connect(g).connect(master);o.start(t);l.start(t);o.stop(t+.9);l.stop(t+.9)},
+  slide(){if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),l=ctx.createOscillator(),lg=ctx.createGain(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(1900,t+.45);o.frequency.exponentialRampToValueAtTime(420,t+1.1);l.frequency.value=7;lg.gain.value=25;l.connect(lg).connect(o.frequency);env(g,t,.3,.03,1.15,.15);o.connect(g).connect(master);o.start(t);l.start(t);o.stop(t+1.2);l.stop(t+1.2)},
+  win(){SND.ding();const fan=[[392,.14],[523,.14],[659,.14],[784,.32],[659,.14],[784,.9]];let t0=.45;fan.forEach(([f,d])=>{[1,1.005,.5].forEach(m=>tone(f*m,d+.05,'sawtooth',.09,t0,null));t0+=d});[523,659,784,1047].forEach(f=>tone(f,1,'sawtooth',.05,t0-.9));noise(.6,.25,t0-.9,'highpass',5000,.7,x=>1-x);tone(70,.4,'sine',.5,t0-.9,40)},
+  reveal(){noise(.35,.35,0,'bandpass',400,2,x=>Math.sin(Math.PI*x));tone(880,.25,'triangle',.15,.25);tone(1320,.35,'triangle',.12,.33)},
+  applause(){for(let i=0;i<420;i++){const t=R(0,3)**1.1;noise(.025,R(.15,.4)*Math.min(1,t*3)*Math.max(0,1-t/3.4),t,'bandpass',R(900,2600),1.2)}
+    for(let k=0;k<4;k++)voice(R(260,380),'u',R(.6,.9),R(.2,1.4),.12,R(380,520),6,.04)},
+  boo(){for(let k=0;k<7;k++){const f=R(110,175);voice(f,'u',R(1.4,1.9),R(0,.25),.16,f*R(.8,.92),R(4,6),.04)}},
+  ooh(){for(let k=0;k<7;k++){const f=R(190,260);voice(f,'u',R(1.1,1.4),R(0,.12),.14,f*1.35,R(4,6),.03)}},
+  laugh(){for(let v=0;v<3;v++){const base=R(230,330),off=R(0,.25);for(let i=0;i<8;i++)voice(base*(1-i*.025),'a',.09,off+i*.15,.22,base*(1-i*.025)*.9,6,.02)}},
+  drum(){for(let i=0;i<26;i++){const t=i*.065;noise(.05,.12+.25*(i/26),t,'bandpass',R(1500,3000),.8,x=>1-x)}noise(1.4,.4,1.75,'highpass',4500,.7,x=>(1-x)**2);tone(65,.5,'sine',.6,1.75,35)},
+  sad(){[[392,.45],[370,.45],[349,.45],[330,1.6]].reduce((t0,[f,d],i)=>{const o=wah(f,d,t0,.32);if(o&&i===3){const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=6;lg.gain.value=10;l.connect(lg).connect(o.frequency);l.start(ctx.currentTime+t0);l.stop(ctx.currentTime+t0+d)}return t0+d},0)},
+  crick(){for(let k=0;k<6;k++)for(let j=0;j<4;j++)tone(4400+R(-80,80),.03,'sine',.1,k*.6+j*.045+R(0,.02))}
 };
+/* voz chistosa (narrador del navegador) */
+const LINES={
+  buzz:['¡Eeeh, nooo!','¡Uy, no!','¡Esa ni tu abuelita!','¡Nooo, compadre!','¡Ni cerquita!','¡Ay, no manches!','¡Fríooo, fríooo!','¡Eso no lo dijo nadie!','¡Piénsale tantito!'],
+  x3:['¡Tres tachas, fuera!','¡Se les quemaron los tamales!','¡A robar se ha dicho!','¡Ya valió!'],
+  ding:['¡Ahí está!','¡Eso!','¡Muy bien!','¡Esa sí!','¡Así mero!'],
+  top:['¡La número uno!','¡La más popular!','¡Esa la dijo todo México!'],
+  win:['¡Se llevan la bolsa!','¡Bravo!','¡Qué bárbaros!'],
+  sad:['¡Ay, casi!','¡Para la otra!']
+};
+let vz=null;
+function say(t){if(S.voice===false||!('speechSynthesis' in window))return;try{const arr=LINES[t];if(!arr)return;const u=new SpeechSynthesisUtterance(arr[Math.floor(Math.random()*arr.length)]);
+  vz=vz||speechSynthesis.getVoices().find(v=>/es[-_]MX/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(vz)u.voice=vz;u.lang=vz?.lang||'es-MX';u.rate=1.08;u.pitch=1.35;u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 const play=t=>{audioOn();try{SND[t]?.()}catch(e){}};
+function react(f){if(!f)return;play(f.t);
+  if(f.t==='buzz')setTimeout(()=>say(S.x>=3&&S.phase!=='fin'?'x3':'buzz'),1150);
+  else if(f.t==='ding'&&f.i===0)setTimeout(()=>say('top'),600);
+  else if(f.t==='ding'&&Math.random()<.35)setTimeout(()=>say('ding'),600);
+  else if(f.t==='win'&&S.phase==='over')setTimeout(()=>say('win'),2000);
+  else if(f.t==='sad')setTimeout(()=>say('sad'),2900)}
+
 
 /* ---------- timer local ---------- */
 let tm={id:null,end:0,fired:true},shown=new Set(),shownQ=null;
@@ -450,6 +480,7 @@ function presenter(){
     <p class="note">${pool(S.cat).length} preguntas disponibles${pool(S.cat).length<S.N+5?' — con tantas rondas algunas se van a repetir':''}.</p></div>
     <button class="tog ${S.steal?'on':''}" data-a="steal"><i></i><span>Robo con reloj<small>A la tercera ✕, el otro equipo tiene 10 s para robar la bolsa.</small></span></button>
     <button class="tog ${S.fin?'on':''}" data-a="fin"><i></i><span>Final relámpago<small>Al terminar, el equipo ganador juega 5 preguntas rápidas por 200 puntos.</small></span></button>
+    <button class="tog ${S.voice!==false?'on':''}" data-a="voice"><i></i><span>Voz chistosa en la tele<small>Comenta los errores y aciertos: «¡Esa ni tu abuelita!»</small></span></button>
     <button class="b-red go" data-a="start">¡Empezar el juego!</button></div>`;
   }
   else if(p==='finIntro'){o+=`<div class="phead"><h2>Fin del juego normal</h2>${connChip()}</div>
@@ -478,7 +509,7 @@ function presenter(){
     <button class="b-line" data-a="all">Revelar todo</button>
     <button class="${p==='over'?'b-gold':'b-line'}" data-a="next">${S.bonus?'Volver al juego':S.r>=S.N?'Terminar juego':'Siguiente ronda'}</button>
     <button class="b-line" data-a="undo" ${hist.length?'':'disabled'}>Deshacer</button></div>
-    <div class="sec"><h3>Sonidos</h3><div class="row"><button class="b-line" data-a="snd" data-v="applause">Aplausos</button><button class="b-line" data-a="snd" data-v="boo">Abucheo</button><button class="b-line" data-a="snd" data-v="drum">Redoble</button><button class="b-line" data-a="snd" data-v="ding">Campana</button><button class="b-line" data-a="snd" data-v="buzz">¡Eeeh!</button><button class="b-line" data-a="snd" data-v="sad">Trombón triste</button><button class="b-line" data-a="snd" data-v="crick">Grillos (silencio incómodo)</button></div></div>
+    <div class="sec"><h3>Sonidos</h3><div class="row"><button class="b-line" data-a="snd" data-v="laugh">Risas</button><button class="b-line" data-a="snd" data-v="honk">Bocina de payaso</button><button class="b-line" data-a="snd" data-v="boing">Boing</button><button class="b-line" data-a="snd" data-v="ooh">¡Uuuy!</button><button class="b-line" data-a="snd" data-v="slide">Silbato</button><button class="b-line" data-a="snd" data-v="applause">Aplausos</button><button class="b-line" data-a="snd" data-v="boo">Abucheo</button><button class="b-line" data-a="snd" data-v="drum">Redoble</button><button class="b-line" data-a="snd" data-v="ding">Campana</button><button class="b-line" data-a="snd" data-v="buzz">¡Eeeh!</button><button class="b-line" data-a="snd" data-v="sad">Trombón triste</button><button class="b-line" data-a="snd" data-v="crick">Grillos (silencio incómodo)</button></div></div>
     <div class="sec"><h3>Más</h3><div class="row"><button class="b-gold" data-a="house">${houseOpen?'Cerrar':'Pregunta de la casa'}</button><button class="b-line" data-a="skip">Cambiar pregunta</button><button class="b-line" data-a="newg">${confirmNew?'¿Seguro? Toca otra vez':'Nueva partida'}</button></div>`;
     if(houseOpen)o+=`<div style="margin-top:14px;display:grid;gap:8px"><p class="note">Una pregunta sobre tu familia. Escribe las respuestas y cuántos puntos vale cada una; se juega como ronda extra.</p>
       <input id="hq" placeholder="Ej. ¿Qué es lo que más repite el abuelo?" maxlength="140">
@@ -493,7 +524,7 @@ function render(){
   const app=$('app');
   app.innerHTML=role==='s'?screen():role==='p'?presenter():chooser();
   document.body.style.background=role==='s'?'#062a1c':'';
-  if(role==='s'&&S.fx&&S.fx.n!==lastFx){lastFx=S.fx.n;play(S.fx.t);if(S.fx.t==='buzz'&&(S.phase==='play'||S.phase==='steal')){const b=$('bigx');b.innerHTML='<span>✕</span>'.repeat(Math.max(1,S.x));b.className='show';clearTimeout(render.t);render.t=setTimeout(()=>b.className='',1300);if(S.x===3){clearTimeout(render.s);render.s=setTimeout(()=>play('sad'),1250)}}}
+  if(role==='s'&&S.fx&&S.fx.n!==lastFx){lastFx=S.fx.n;react(S.fx);if(S.fx.t==='buzz'&&(S.phase==='play'||S.phase==='steal')){const b=$('bigx');b.innerHTML='<span>✕</span>'.repeat(Math.max(1,S.x));b.className='show';clearTimeout(render.t);render.t=setTimeout(()=>b.className='',1300);if(S.x===3){clearTimeout(render.s);render.s=setTimeout(()=>play('ooh'),1300)}}}
   else if(S.fx)lastFx=S.fx.n;
 }
 
