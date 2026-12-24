@@ -302,7 +302,7 @@ const NS=[5,10,15,20,30,40,50];
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const fresh=()=>({ver:0,phase:'setup',teams:[{n:'Los Tamales',s:0},{n:'Los Buñuelos',s:0}],N:10,r:0,order:[],ptr:0,q:null,rev:[],x:0,pot:0,turn:0,bonus:false,saved:null,steal:true,fin:true,voice:true,cat:'mix',timer:null,fx:null,won:null,L:null});
+const fresh=()=>({ver:0,phase:'setup',teams:[{n:'Los Tamales',s:0},{n:'Los Buñuelos',s:0}],N:10,r:0,order:[],ptr:0,q:null,rev:[],x:0,pot:0,turn:0,bonus:false,saved:null,steal:true,stealT:30,fin:true,voice:true,cat:'mix',timer:null,fx:null,won:null,L:null});
 
 let S=fresh(),role=null,hist=[],lastFx=null,houseOpen=false,confirmNew=false,help=false;
 try{const d=JSON.parse(localStorage.getItem('cf100'));if(d&&d.ver&&Array.isArray(d.teams))S=d}catch(e){}
@@ -319,7 +319,7 @@ const mult=(s=S)=>{if(s.bonus)return 1;const d=Math.max(1,Math.round(s.N*.2));re
 const nextQ=s=>{const q=QS[s.order[s.ptr%s.order.length]];s.ptr++;return {q:q.q,a:q.a.map(x=>[...x])}};
 function loadQ(s,q){s.q=q||nextQ(s);s.rev=s.q.a.map(()=>false);s.x=0;s.pot=0;s.phase='play';s.timer=null;s.won=null}
 function award(s,t){s.teams[t].s+=s.pot;s.won={t,p:s.pot};s.pot=0;s.phase='over';s.timer=null;fx(s,'win')}
-function advance(s){if(s.r>=s.N){s.q=null;s.phase=s.fin?'finIntro':'end';fx(s,s.fin?'drum':'applause')}else{s.r++;loadQ(s);fx(s,'reveal')}}
+function advance(s){if(s.r>=s.N){s.q=null;s.phase=s.fin?'finIntro':'end';fx(s,s.fin?'drum':'applause')}else{const m0=mult(s);s.r++;loadQ(s);fx(s,'reveal');s.fx.m=mult(s);s.fx.m0=m0}}
 const lead=s=>s.teams.reduce((b,t,i)=>t.s>s.teams[b].s?i:b,0);
 const stl=s=>(s.turn+1)%s.teams.length;
 const DEF=['Los Tamales','Los Buñuelos','Los Romeritos','Los Ponches'];
@@ -327,22 +327,23 @@ const winners=s=>{const m=Math.max(...s.teams.map(t=>t.s));return s.teams.map((t
 const ltotal=L=>L.ans.flat().reduce((t,a)=>t+(a?.p||0),0);
 
 const A={
-  role(v){role=v;location.hash=v==='s'?'pantalla':'presentador';audioOn();render();initNet()},
+  role(v){role=v;location.hash=v==='s'?'pantalla':'presentador';audioOn();loadAll();render();initNet()},
   join(){const v=($('code')?.value||typed).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;code=v;try{localStorage.setItem('cf100join',v)}catch(e){}netErr='Buscando la tele…';render();connectHost()},
   unjoin(){conns.forEach(c=>{try{c.close()}catch(e){}});conns=[];code=null;try{localStorage.removeItem('cf100join')}catch(e){}render()},
   N(v){set(s=>{s.N=+v})},
   cat(v){set(s=>{s.cat=v})},
   teams(v){set(s=>{const n=+v;while(s.teams.length<n)s.teams.push({n:DEF[s.teams.length],s:0});s.teams.length=n;if(s.turn>=n)s.turn=0})},
   steal(){set(s=>{s.steal=!s.steal})},
+  stealT(v){set(s=>{s.stealT=+v})},
   fin(){set(s=>{s.fin=!s.fin})},
   voice(){set(s=>{s.voice=s.voice===false})},
-  start(){set(s=>{s.order=shuffle(pool(s.cat));s.ptr=0;s.r=1;s.teams.forEach(t=>t.s=0);s.L=null;s.bonus=false;s.saved=null;loadQ(s);fx(s,'win')})},
+  start(){set(s=>{s.order=shuffle(pool(s.cat));s.ptr=0;s.r=1;s.teams.forEach(t=>t.s=0);s.L=null;s.bonus=false;s.saved=null;loadQ(s);fx(s,'welcome');s.fx.m=mult(s)})},
   rev(i){i=+i;set(s=>{if(!s.q||s.rev[i])return;s.rev[i]=true;const p=s.q.a[i][1]*mult(s);
     if(s.phase==='play'){s.pot+=p;fx(s,'ding');s.fx.i=i;if(s.rev.every(Boolean))award(s,s.turn)}
-    else if(s.phase==='steal'){s.pot+=p;award(s,stl(s))}
+    else if(s.phase==='steal'){s.pot+=p;award(s,stl(s));s.fx.how='stole'}
     else fx(s,'ding')})},
-  x(){set(s=>{if(s.phase!=='play')return;s.x=Math.min(3,s.x+1);fx(s,'buzz');if(s.x===3&&s.steal){s.phase='steal';s.timer={id:Date.now(),dur:10}}})},
-  nosteal(){set(s=>{if(s.phase==='steal')award(s,s.turn)})},
+  x(){set(s=>{if(s.phase!=='play')return;s.x=Math.min(3,s.x+1);fx(s,'buzz');if(s.x===3&&s.steal){s.phase='steal';s.timer={id:Date.now(),dur:s.stealT||30}}})},
+  nosteal(){set(s=>{if(s.phase==='steal'){award(s,s.turn);s.fx.how='nostole'}})},
   give(t){set(s=>{if(s.phase!=='over')award(s,+t)})},
   all(){set(s=>{if(!s.q)return;s.rev=s.rev.map(()=>true);fx(s,'reveal')})},
   next(){set(s=>{if(s.bonus){s.bonus=false;if(s.saved){Object.assign(s,s.saved);s.saved=null;s.timer=null;fx(s,'reveal')}else advance(s);return}advance(s)})},
@@ -363,10 +364,10 @@ const A={
   finEnd(){set(s=>{if(s.L&&s.L.done)s.teams[s.L.w].s+=ltotal(s.L);s.phase='end';s.timer=null;fx(s,'applause')})},
   end(){set(s=>{s.phase='end';s.timer=null;fx(s,'applause')})},
   newg(){if(!confirmNew){confirmNew=true;render();setTimeout(()=>{confirmNew=false;render()},3500);return}
-    confirmNew=false;set(s=>{const t=s.teams.map(x=>({n:x.n,s:0}));const k={steal:s.steal,fin:s.fin,voice:s.voice,N:s.N,cat:s.cat};Object.assign(s,fresh(),k,{teams:t})})},
+    confirmNew=false;set(s=>{const t=s.teams.map(x=>({n:x.n,s:0}));const k={steal:s.steal,stealT:s.stealT,fin:s.fin,voice:s.voice,N:s.N,cat:s.cat};Object.assign(s,fresh(),k,{teams:t})})},
   full(){const d=document.documentElement;(document.fullscreenElement?document.exitFullscreen():d.requestFullscreen?.())?.catch?.(()=>{})},
   help(){help=!help;render()},
-  sound(){audioOn();render()}
+  sound(){audioOn();loadAll();render()}
 };
 
 /* ---------- audio (sintetizado, estilo caricatura) ---------- */
@@ -383,7 +384,7 @@ function voice(f0,vw,d,t0=0,v=.4,f1,vib=5.5,vd=.03){if(!ctx)return;const t=ctx.c
   VOW[vw].forEach(([f,q,a])=>{const bp=ctx.createBiquadFilter(),ga=ctx.createGain();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=q;ga.gain.value=a*3;o.connect(bp).connect(ga).connect(g)});
   o.start(t);l.start(t);o.stop(t+d+.05);l.stop(t+d+.05)}
 function wah(f,d,t0,v=.3){if(!ctx)return;const t=ctx.currentTime+t0,o=ctx.createOscillator(),lp=ctx.createBiquadFilter(),g=ctx.createGain();o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.Q.value=8;lp.frequency.setValueAtTime(350,t);lp.frequency.linearRampToValueAtTime(1800,t+d*.35);lp.frequency.linearRampToValueAtTime(400,t+d);env(g,t,v,.03,d,.1);o.connect(lp).connect(g).connect(master);o.start(t);o.stop(t+d+.05);return o}
-const SND={
+const SYN={
   ding(){[0,.16].forEach(t0=>[[1,1],[2.76,.45],[5.4,.2]].forEach(([m,a])=>tone(1318*m,1.1,'sine',.28*a,t0)));[2093,2637,3136,4186].forEach((f,i)=>tone(f,.25,'triangle',.07,.32+i*.05))},
   buzz(){voice(175,'e',1.15,0,.55,150,7,.05);tone(87,1.1,'square',.08)},
   honk(){[0,.28].forEach(t0=>{if(!ctx)return;const t=ctx.currentTime+t0,bp=ctx.createBiquadFilter(),g=ctx.createGain();bp.type='bandpass';bp.frequency.value=1000;bp.Q.value=2.5;env(g,t,.5,.01,.22,.06);bp.connect(g).connect(master);[370,445].forEach(f=>{const o=ctx.createOscillator();o.type='square';o.frequency.setValueAtTime(f*.9,t);o.frequency.linearRampToValueAtTime(f*1.05,t+.06);o.frequency.linearRampToValueAtTime(f*.95,t+.22);o.connect(bp);o.start(t);o.stop(t+.25)})})},
@@ -400,31 +401,33 @@ const SND={
   sad(){[[392,.45],[370,.45],[349,.45],[330,1.6]].reduce((t0,[f,d],i)=>{const o=wah(f,d,t0,.32);if(o&&i===3){const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=6;lg.gain.value=10;l.connect(lg).connect(o.frequency);l.start(ctx.currentTime+t0);l.stop(ctx.currentTime+t0+d)}return t0+d},0)},
   crick(){for(let k=0;k<6;k++)for(let j=0;j<4;j++)tone(4400+R(-80,80),.03,'sine',.1,k*.6+j*.045+R(0,.02))}
 };
-/* voz chistosa (narrador del navegador) */
-const LINES={
-  buzz:['¡Eeeh, nooo!','¡Uy, no!','¡Esa ni tu abuelita!','¡Nooo, compadre!','¡Ni cerquita!','¡Ay, no manches!','¡Fríooo, fríooo!','¡Eso no lo dijo nadie!','¡Piénsale tantito!'],
-  x3:['¡Tres tachas, fuera!','¡Se les quemaron los tamales!','¡A robar se ha dicho!','¡Ya valió!'],
-  ding:['¡Ahí está!','¡Eso!','¡Muy bien!','¡Esa sí!','¡Así mero!'],
-  top:['¡La número uno!','¡La más popular!','¡Esa la dijo todo México!'],
-  win:['¡Se llevan la bolsa!','¡Bravo!','¡Qué bárbaros!'],
-  sad:['¡Ay, casi!','¡Para la otra!']
-};
-let vz=null;
-function say(t){if(S.voice===false||!('speechSynthesis' in window))return;try{const arr=LINES[t];if(!arr)return;const u=new SpeechSynthesisUtterance(arr[Math.floor(Math.random()*arr.length)]);
-  vz=vz||speechSynthesis.getVoices().find(v=>/es[-_]MX/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(vz)u.voice=vz;u.lang=vz?.lang||'es-MX';u.rate=1.08;u.pitch=1.35;u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-const play=t=>{audioOn();try{SND[t]?.()}catch(e){}};
-function react(f){if(!f)return;play(f.t);
-  if(f.t==='buzz')setTimeout(()=>say(S.x>=3&&S.phase!=='fin'?'x3':'buzz'),1150);
-  else if(f.t==='ding'&&f.i===0)setTimeout(()=>say('top'),600);
-  else if(f.t==='ding'&&Math.random()<.35)setTimeout(()=>say('ding'),600);
-  else if(f.t==='win'&&S.phase==='over')setTimeout(()=>say('win'),2000);
-  else if(f.t==='sad')setTimeout(()=>say('sad'),2900)}
-
+/* ---------- audios reales (archivos) ---------- */
+const SFX=['ding','buzz','ooh','reveal','win','applause','boo','laugh','drum','sad','honk','boing','slide','crick','tick','timeup'];
+const VOZ={buzz:8,x3:3,steal:2,ding:4,top:2,win:2,stole:1,nostole:1,timeup:1,welcome:1,double:1,triple:1,final:1,champ:1,sad:1};
+const BUF={};let loading=false,tickSrc=null;
+function loadAll(){if(loading||!ctx)return;loading=true;
+  const list=[...SFX.map(n=>['s_'+n,'audio/sfx/'+n+'.mp3']),...Object.entries(VOZ).flatMap(([k,c])=>Array.from({length:c},(_,i)=>['v_'+k+i,'audio/voz/'+k+i+'.mp3']))];
+  list.forEach(([key,url])=>fetch(url).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>ctx.decodeAudioData(ab)).then(b=>{BUF[key]=b}).catch(()=>{}))}
+function playBuf(key,vol=1,loop=false){const b=BUF[key];if(!b||!ctx)return null;const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.loop=loop;g.gain.value=vol;s.connect(g).connect(master);s.start();return s}
+const play=t=>{audioOn();loadAll();try{if(!playBuf('s_'+t,.85))SYN[t]?.()}catch(e){}};
+let lastVoz='';
+function say(k){if(S.voice===false)return;const n=VOZ[k];if(!n)return;let i=Math.floor(Math.random()*n);if(n>1&&k+i===lastVoz)i=(i+1)%n;lastVoz=k+i;playBuf('v_'+k+i,1.5)}
+function tick(on){try{tickSrc?.stop()}catch(e){}tickSrc=null;if(on)tickSrc=playBuf('s_tick',.5,true)}
+function react(f){if(!f)return;const t=f.t;
+  if(t==='welcome'){play('applause');setTimeout(()=>say('welcome'),500);return}
+  play(t);
+  if(t==='buzz'){if(S.x>=3&&S.phase!=='fin'){setTimeout(()=>play('ooh'),700);setTimeout(()=>say('x3'),1300);if(S.phase==='steal')setTimeout(()=>say('steal'),3600)}else setTimeout(()=>say('buzz'),800)}
+  else if(t==='ding'){if(f.i===0)setTimeout(()=>say('top'),700);else if(Math.random()<.45)setTimeout(()=>say('ding'),700)}
+  else if(t==='win'&&S.phase==='over')setTimeout(()=>say(f.how||'win'),1400)
+  else if(t==='reveal'&&f.m){if(f.m===3)setTimeout(()=>say('triple'),700);else if(f.m===2&&f.m0===1)setTimeout(()=>say('double'),700)}
+  else if(t==='drum'&&S.phase==='finIntro')setTimeout(()=>say('final'),3800)
+  else if(t==='applause'&&S.phase==='end')setTimeout(()=>say('champ'),300)
+  else if(t==='sad')setTimeout(()=>say('sad'),3000)}
 
 /* ---------- timer local ---------- */
 let tm={id:null,end:0,fired:true},shown=new Set(),shownQ=null;
-function syncTimer(){if(S.timer&&S.timer.id!==tm.id)tm={id:S.timer.id,end:Date.now()+S.timer.dur*1000,fired:false};if(!S.timer)tm={id:null,end:0,fired:true}}
-setInterval(()=>{if(!tm.id)return;const left=Math.max(0,Math.ceil((tm.end-Date.now())/1000));document.querySelectorAll('.tmr,.tmrbig').forEach(e=>e.textContent=left);if(!left&&!tm.fired){tm.fired=true;if(role==='s')play('buzz')}},200);
+function syncTimer(){if(S.timer&&S.timer.id!==tm.id){tm={id:S.timer.id,end:Date.now()+S.timer.dur*1000,fired:false};if(role==='s')tick(true)}if(!S.timer&&tm.id){tm={id:null,end:0,fired:true};if(role==='s')tick(false)}}
+setInterval(()=>{if(!tm.id)return;const left=Math.max(0,Math.ceil((tm.end-Date.now())/1000));document.querySelectorAll('.tmr,.tmrbig').forEach(e=>e.textContent=left);if(!left&&!tm.fired){tm.fired=true;if(role==='s'){tick(false);play('timeup');setTimeout(()=>say('timeup'),900)}}},200);
 
 /* ---------- vistas ---------- */
 const snow=(n=40)=>`<div class="snow">${Array.from({length:n},()=>`<i style="left:${Math.random()*100}%;animation-duration:${6+Math.random()*8}s;animation-delay:-${Math.random()*14}s;transform:scale(${.4+Math.random()})"></i>`).join('')}</div>`;
@@ -454,7 +457,7 @@ function screen(){
     if(shownQ!==S.q.q){shownQ=S.q.q;shown=new Set()}const slots=S.q.a.map((a,i)=>S.rev[i]?`<div class="slot on${shown.has(i)?'':' new'}"><span class="t">${esc(a[0])}</span><span class="p">${a[1]*m}</span></div>`:`<div class="slot off"><i>${i+1}</i></div>`).join('');
     S.rev.forEach((r,i)=>r&&shown.add(i));
     let foot=`<div class="xs">${[0,1,2].map(i=>`<span class="${i<S.x?'hit':''}">✕</span>`).join('')}</div>`;
-    if(p==='steal')foot=`<div class="banner red">¡${tn(stl(S))} puede robar!</div>${S.timer?`<div class="tmrbig">${S.timer.dur}</div>`:''}`;
+    if(p==='steal')foot=`<div class="banner red">¡Bolita! ${tn(stl(S))} se pone de acuerdo para robar</div>${S.timer?`<div class="tmrbig">${S.timer.dur}</div>`:''}`;
     if(p==='over'&&S.won)foot=`<div class="banner">+${S.won.p} para ${tn(S.won.t)}</div>`;
     const nt=S.teams.length,hl=Math.ceil(nt/2),tm=i=>`<div class="team ${S.turn===i&&p!=='over'?'on':''}">${tn(i)}<b>${S.teams[i].s}</b></div>`;
     body=`<div class="sb"><div class="top${nt>2?' many':''}" style="grid-template-columns:repeat(${hl},minmax(0,1fr)) auto repeat(${nt-hl},minmax(0,1fr))">${S.teams.slice(0,hl).map((t,i)=>tm(i)).join('')}<div class="pot">${S.pot}<small>en la bolsa</small></div>${S.teams.slice(hl).map((t,i)=>tm(i+hl)).join('')}</div>
@@ -478,7 +481,8 @@ function presenter(){
     <p class="note">Los puntos valen doble en las penúltimas rondas y triple en la última.</p></div>
     <div><b>¿Qué preguntas?</b><div class="nchips" style="margin-top:8px">${CATS.map(([v,l])=>`<button data-a="cat" data-v="${v}" class="${(S.cat||'mix')===v?'on':''}" style="font-family:Nunito;font-weight:800;font-size:17px">${l}</button>`).join('')}</div>
     <p class="note">${pool(S.cat).length} preguntas disponibles${pool(S.cat).length<S.N+5?' — con tantas rondas algunas se van a repetir':''}.</p></div>
-    <button class="tog ${S.steal?'on':''}" data-a="steal"><i></i><span>Robo con reloj<small>A la tercera ✕, el otro equipo tiene 10 s para robar la bolsa.</small></span></button>
+    <button class="tog ${S.steal?'on':''}" data-a="steal"><i></i><span>Robo con bolita<small>A la tercera ✕, el otro equipo hace bolita para ponerse de acuerdo y dar una sola respuesta.</small></span></button>
+    ${S.steal?`<div><b>Tiempo para la bolita</b><div class="nchips" style="margin-top:8px">${[15,30,45,60].map(n=>`<button data-a="stealT" data-v="${n}" class="${(S.stealT||30)===n?'on':''}">${n} s</button>`).join('')}</div></div>`:''}
     <button class="tog ${S.fin?'on':''}" data-a="fin"><i></i><span>Final relámpago<small>Al terminar, el equipo ganador juega 5 preguntas rápidas por 200 puntos.</small></span></button>
     <button class="tog ${S.voice!==false?'on':''}" data-a="voice"><i></i><span>Voz chistosa en la tele<small>Comenta los errores y aciertos: «¡Esa ni tu abuelita!»</small></span></button>
     <button class="b-red go" data-a="start">¡Empezar el juego!</button></div>`;
@@ -501,7 +505,7 @@ function presenter(){
   else{const m=mult(),other=stl(S),pl=p==='play';
     o+=`<div class="phead"><h2>${S.bonus?'Pregunta de la casa':`Ronda ${S.r} de ${S.N}`}</h2>${m>1?`<span class="chip m">Puntos ×${m}</span>`:''}${connChip()}</div>
     <div class="ppot">Bolsa <b>${S.pot}</b></div><div class="scores" style="grid-template-columns:repeat(${S.teams.length},minmax(0,1fr))">${S.teams.map((t,i)=>`<button data-a="turn" data-v="${i}" class="${S.turn===i?'on':''}">${tn(i)}<b>${t.s}</b><small>${S.turn===i?'tiene el turno':'tocar para dar turno'}</small></button>`).join('')}</div>`;
-    if(p==='steal')o+=`<div class="alert"><span>¡Robo para ${tn(other)}! <span class="tmr">${S.timer?.dur??''}</span> — si aciertan, toca su respuesta.</span><button class="b-gold" data-a="nosteal">No robaron: bolsa a ${tn(S.turn)}</button></div>`;
+    if(p==='steal')o+=`<div class="alert"><span>¡Bolita para ${tn(other)}! <span class="tmr">${S.timer?.dur??''}</span> s para ponerse de acuerdo. Si su respuesta está, tócala.</span><button class="b-gold" data-a="nosteal">No robaron: bolsa a ${tn(S.turn)}</button></div>`;
     if(p==='over'&&S.won)o+=`<div class="alert gold"><span>+${S.won.p} para ${tn(S.won.t)}. Revela las que falten o pasa a la siguiente.</span></div>`;
     o+=`<p class="pq">${esc(S.q.q)}</p><div class="ans">${S.q.a.map((a,i)=>`<button data-a="rev" data-v="${i}" class="${S.rev[i]?'done':''}"><span class="n">${i+1}</span>${esc(a[0])}<span class="p">${a[1]}</span></button>`).join('')}</div>
     <div class="acts"><button class="b-red xbtn" data-a="x" ${pl?'':'disabled'}>✕ Error (${S.x}/3)</button>
